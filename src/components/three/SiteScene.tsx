@@ -14,6 +14,7 @@ import { Exposure, Lighting, Moon, StreetLamps, SUN_POSITION, THEMES, type TimeO
 import { Plot } from "./site/Plot";
 import { Residents } from "./site/Residents";
 import { CommunalParking } from "./site/CommunalParking";
+import { Clouds } from "./site/Clouds";
 import type { SceneEntry } from "./site/types";
 import { garagePlan, parkingExclusions, plotFootprints, plotRearDepth, poolFor, SITE } from "@/lib/3d/site";
 
@@ -34,6 +35,7 @@ export type { TimeOfDay } from "./site/environment";
  *   site/Residents    the people who live here: 20 articulated figures on the footpaths
  *   site/Boundary     perimeter wall and gate
  *   site/environment  day/night themes, sun rig, street lamps
+ *   site/Clouds       drifting procedural cumulus dome over the physical sky
  */
 
 export interface SiteSceneProps {
@@ -115,7 +117,10 @@ export function SiteScene({
           <Moon />
         </>
       ) : (
-        <Sky distance={20000} sunPosition={SUN_POSITION} turbidity={5} rayleigh={1.4} mieCoefficient={0.006} mieDirectionalG={0.82} />
+        <>
+          <Sky distance={20000} sunPosition={SUN_POSITION} turbidity={5} rayleigh={1.4} mieCoefficient={0.006} mieDirectionalG={0.82} />
+          <Clouds time={timeOfDay} lowQuality={lowQuality} />
+        </>
       )}
       <Lighting lowQuality={lowQuality} time={timeOfDay} />
 
