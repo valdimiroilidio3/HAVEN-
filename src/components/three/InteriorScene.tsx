@@ -37,8 +37,8 @@ function InteriorLighting({ plan, quality, night }: { plan: FloorPlan; quality: 
         shadow-camera-bottom={-plan.depthM}
         shadow-camera-near={1}
         shadow-camera-far={80}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.02}
+        shadow-bias={-0.0002}
+        shadow-normalBias={0.03}
       />
       <directionalLight position={[-14, 12, 10]} intensity={night ? 0.18 : 0.6} color="#cfd9e0" />
       <pointLight position={[plan.widthM * 0.2, 2.6, -plan.depthM * 0.2]} intensity={night ? 11 : 6} distance={night ? 12 : 9} color="#ffd9a8" />
@@ -133,20 +133,20 @@ function Openings({ plan, cutaway, materials }: { plan: FloorPlan; cutaway: bool
               <mesh material={materials.glass}>
                 <boxGeometry args={[width - 0.04, height - 0.04, 0.02]} />
               </mesh>
-              <mesh position={[0, height / 2, 0]} material={materials.charcoal}>
+              <mesh position={[0, height / 2, 0]} material={materials.charcoal} castShadow receiveShadow>
                 <boxGeometry args={[width, 0.05, 0.08]} />
               </mesh>
-              <mesh position={[0, -height / 2, 0]} material={materials.charcoal}>
+              <mesh position={[0, -height / 2, 0]} material={materials.charcoal} castShadow receiveShadow>
                 <boxGeometry args={[width, 0.05, 0.08]} />
               </mesh>
-              <mesh position={[-width / 2, 0, 0]} material={materials.charcoal}>
+              <mesh position={[-width / 2, 0, 0]} material={materials.charcoal} castShadow receiveShadow>
                 <boxGeometry args={[0.05, height, 0.08]} />
               </mesh>
-              <mesh position={[width / 2, 0, 0]} material={materials.charcoal}>
+              <mesh position={[width / 2, 0, 0]} material={materials.charcoal} castShadow receiveShadow>
                 <boxGeometry args={[0.05, height, 0.08]} />
               </mesh>
               {[0.33, 0.66].map((t) => (
-                <mesh key={t} position={[-width / 2 + width * t, 0, 0]} material={materials.charcoal}>
+                <mesh key={t} position={[-width / 2 + width * t, 0, 0]} material={materials.charcoal} castShadow receiveShadow>
                   <boxGeometry args={[0.03, height, 0.06]} />
                 </mesh>
               ))}
@@ -162,13 +162,13 @@ function Openings({ plan, cutaway, materials }: { plan: FloorPlan; cutaway: bool
           <group key={opening.id}>
             {/* frame */}
             <group position={position} rotation={rotation}>
-              <mesh position={[-width / 2, doorHeight / 2 - midY + 0.01, 0]} material={materials.walnut}>
+              <mesh position={[-width / 2, doorHeight / 2 - midY + 0.01, 0]} material={materials.walnut} castShadow receiveShadow>
                 <boxGeometry args={[0.06, doorHeight, 0.2]} />
               </mesh>
-              <mesh position={[width / 2, doorHeight / 2 - midY + 0.01, 0]} material={materials.walnut}>
+              <mesh position={[width / 2, doorHeight / 2 - midY + 0.01, 0]} material={materials.walnut} castShadow receiveShadow>
                 <boxGeometry args={[0.06, doorHeight, 0.2]} />
               </mesh>
-              <mesh position={[0, doorHeight + 0.03 - midY, 0]} material={materials.walnut}>
+              <mesh position={[0, doorHeight + 0.03 - midY, 0]} material={materials.walnut} castShadow receiveShadow>
                 <boxGeometry args={[width, 0.08, 0.2]} />
               </mesh>
             </group>
@@ -177,10 +177,10 @@ function Openings({ plan, cutaway, materials }: { plan: FloorPlan; cutaway: bool
               position={isH ? [opening.start + 0.03, 0, opening.at] : [opening.at, 0, opening.start + 0.03]}
               rotation={[0, isH ? (Math.PI / 2) * 0.78 * sign : Math.PI / 2 + (Math.PI / 2) * 0.78 * sign, 0]}
             >
-              <mesh position={[doorWidth / 2, doorHeight / 2, 0]} material={isEntry ? materials.walnut : materials.oak} castShadow>
+              <mesh position={[doorWidth / 2, doorHeight / 2, 0]} material={isEntry ? materials.walnut : materials.oak} castShadow receiveShadow>
                 <boxGeometry args={[doorWidth, doorHeight, 0.045]} />
               </mesh>
-              <mesh position={[doorWidth * 0.86, doorHeight * 0.5, 0.045]} material={materials.steel} castShadow={false}>
+              <mesh position={[doorWidth * 0.86, doorHeight * 0.5, 0.045]} material={materials.steel} castShadow={false} receiveShadow>
                 <boxGeometry args={[0.02, 0.2, 0.02]} />
               </mesh>
             </group>
@@ -252,7 +252,7 @@ function Garden({
         <planeGeometry args={[160, 160]} />
       </mesh>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (plan.widthM / 2 + 5), 0.7, -plan.depthM / 2 - 3]} material={materials.plant} castShadow>
+        <mesh key={s} position={[s * (plan.widthM / 2 + 5), 0.7, -plan.depthM / 2 - 3]} material={materials.plant} castShadow receiveShadow>
           <boxGeometry args={[2.2, 1.5, 9]} />
         </mesh>
       ))}
@@ -281,10 +281,10 @@ function Garden({
           )}
         </group>
       )}
-      <mesh position={[plan.widthM * 0.3, 2.6, -plan.depthM * 0.9]} material={materials.plant} castShadow>
+      <mesh position={[plan.widthM * 0.3, 2.6, -plan.depthM * 0.9]} material={materials.plant} castShadow receiveShadow>
         <icosahedronGeometry args={[2.2, 1]} />
       </mesh>
-      <mesh position={[plan.widthM * 0.3, 1.2, -plan.depthM * 0.9]} material={materials.walnut} castShadow>
+      <mesh position={[plan.widthM * 0.3, 1.2, -plan.depthM * 0.9]} material={materials.walnut} castShadow receiveShadow>
         <cylinderGeometry args={[0.14, 0.22, 2.4, 7]} />
       </mesh>
     </group>

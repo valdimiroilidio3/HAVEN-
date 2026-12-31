@@ -62,6 +62,12 @@ Com o Blender instalado em vez de `bpy` via pip:
   GPU); a prova visual é o render Cycles do Blender mais os testes de
   estrutura/medidas dos GLB.
 
+- Os mesmos GLB servem o estacionamento comum do canto SE
+  (`CommunalParking.tsx` + `CommunalBlenderCars`): 4 dos 10 lugares
+  ocupados, mesma rotação de modelo/pintura e encolhimento uniforme para
+  a profundidade de 5 m. Com `lowQuality` ou falha de asset, o court usa
+  os carros procedurais merged, como as plots.
+
 ## Próximos passos possíveis (fatias seguintes, não feitas)
 
 - Casas por tipologia exportadas da mesma spec TS (bevel/PBR reais) —

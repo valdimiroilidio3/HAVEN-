@@ -1,6 +1,7 @@
 import { getFloorPlan } from "@/lib/domain/floorplans";
 import type { Typology } from "@/lib/domain/types";
 import { SITE_BOUNDS } from "@/lib/domain/validation";
+import type { CarModel } from "./car";
 
 /**
  * Condominium masterplan (metres). Shared by the exterior scene, the
@@ -531,6 +532,77 @@ export function lampPositions(exclude: Rect[] = []): Vec2[] {
   }
   return exclude.length ? positions.filter((lamp) => !exclude.some((rect) => pointInRect(lamp.x, lamp.z, rect))) : positions;
 }
+
+/* ── Communal parking (south-east corner) ─────────────────────────────── */
+
+/**
+ * Visitor/communal parking court in the south-east grove, reached from the
+ * ring's south carriageway by a short access strip east of H12 — the same
+ * move every plot driveway already makes across the ring footpath.
+ *
+ * The pad was verified clear of all 13 plot footprints, every carriageway
+ * and every footpath polyline before being fixed here; `tests/parking.test.ts`
+ * re-checks those invariants so the court can never silently drift onto a
+ * plot or a road. Planting exclusion reuses the plot mechanism: the grove
+ * bed is subtracted by `parkingExclusions()` wherever plots are excluded.
+ */
+export const PARKING = {
+  /** Asphalt court, 15.5 × 14 m. West edge clears H12's plot rect (maxX 42.1). */
+  pad: { minX: 42.5, maxX: 58, minZ: 60, maxZ: 74 } as Rect,
+  /** Entry strip from the ring carriageway (z = 44) to the pad's north edge. */
+  access: { minX: 43, maxX: 46.5, minZ: 43.9, maxZ: 60 } as Rect,
+  bayWidth: 2.5,
+  bayDepth: 5,
+} as const;
+
+export interface ParkingBay {
+  /** Bay centre in site coordinates. */
+  x: number;
+  z: number;
+  /** 0 = nose south (south row), 180 = nose north (north row). */
+  rotationY: number;
+  row: "north" | "south";
+}
+
+/**
+ * Ten marked bays: a north row of four (east of the entry lane) and a south
+ * row of six, served by the central aisle (z 65–69) the access strip feeds.
+ */
+export function parkingBays(): ParkingBay[] {
+  const { bayWidth, bayDepth, pad } = PARKING;
+  const bays: ParkingBay[] = [];
+  const northZ = pad.minZ + bayDepth / 2;
+  for (let x = 46.5 + bayWidth / 2; x <= 56.5; x += bayWidth) {
+    bays.push({ x, z: northZ, rotationY: 180, row: "north" });
+  }
+  const southZ = pad.maxZ - bayDepth / 2;
+  for (let x = pad.minX + bayWidth / 2; x <= pad.maxX - bayWidth / 2 + 0.01; x += bayWidth) {
+    bays.push({ x, z: southZ, rotationY: 0, row: "south" });
+  }
+  return bays;
+}
+
+/** Rects vegetation and street lighting must keep out of — pad plus access. */
+export function parkingExclusions(margin = 0.6): Rect[] {
+  const grow = (rect: Rect): Rect => ({
+    minX: rect.minX - margin,
+    maxX: rect.maxX + margin,
+    minZ: rect.minZ - margin,
+    maxZ: rect.maxZ + margin,
+  });
+  return [grow(PARKING.pad), grow(PARKING.access)];
+}
+
+/**
+ * Deterministically occupied bays (index into `parkingBays()`), with the
+ * same model/paint rotation the plot cars use.
+ */
+export const PARKING_CARS: Array<{ bay: number; model: CarModel; paintIndex: number }> = [
+  { bay: 1, model: "12cilindri", paintIndex: 2 },
+  { bay: 3, model: "roma", paintIndex: 1 },
+  { bay: 4, model: "roma", paintIndex: 0 },
+  { bay: 7, model: "purosangue", paintIndex: 1 },
+];
 
 /* ── Sports park (west) ───────────────────────────────────────────────── */
 

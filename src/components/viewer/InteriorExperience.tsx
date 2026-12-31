@@ -99,7 +99,7 @@ export function InteriorExperience({
       {!failed && (
         <InteriorBoundary onFail={() => setFailed(true)}>
           <Canvas
-            shadows
+            shadows="soft"
             dpr={quality === "low" ? [1, 1.25] : [1, 1.8]}
             camera={{ fov: 42, near: 0.1, far: 400, position: [plan.widthM * 0.9, plan.widthM + 8, plan.depthM + 6] }}
             gl={{ antialias: true, powerPreference: "high-performance" }}

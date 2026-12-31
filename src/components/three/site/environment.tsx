@@ -97,7 +97,7 @@ export function StreetLamps({
     <group>
       {lamps.map((lamp, i) => (
         <group key={i} position={[lamp.x, 0, lamp.z]}>
-          <mesh position={[0, 2.1, 0]} material={m.metal} castShadow>
+          <mesh position={[0, 2.1, 0]} material={m.metal} castShadow receiveShadow>
             <cylinderGeometry args={[0.05, 0.07, 4.2, 8]} />
           </mesh>
           <mesh position={[0, 4.25, 0]} material={globe}>
@@ -132,8 +132,8 @@ export function Lighting({ lowQuality, time }: { lowQuality: boolean; time: Time
         shadow-camera-bottom={-92}
         shadow-camera-near={1}
         shadow-camera-far={420}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.04}
+        shadow-bias={-0.0002}
+        shadow-normalBias={0.07}
       />
       {night && <directionalLight position={[40, 18, -50]} intensity={0.22} color="#6f86b6" />}
       <Environment resolution={lowQuality ? 64 : 128} frames={1}>

@@ -4,7 +4,7 @@ import * as React from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { carSpec, type CarModel } from "@/lib/3d/car";
-import type { GarageSpec } from "@/lib/3d/site";
+import { PARKING, PARKING_CARS, parkingBays, type GarageSpec } from "@/lib/3d/site";
 import { getMaterials } from "../materials";
 
 /**
@@ -38,9 +38,11 @@ interface BlenderCarProps {
   paintIndex: number;
   position: [number, number, number];
   scale: number;
+  /** Yaw in degrees; GLB nose faces +z at 0. */
+  rotationY?: number;
 }
 
-function BlenderCar({ model, paintIndex, position, scale }: BlenderCarProps) {
+function BlenderCar({ model, paintIndex, position, scale, rotationY = 0 }: BlenderCarProps) {
   const gltf = useGLTF(BLENDER_CAR_URLS[model]);
   const paint = getMaterials().carPaint[paintIndex]!;
 
@@ -74,7 +76,14 @@ function BlenderCar({ model, paintIndex, position, scale }: BlenderCarProps) {
     [tinted],
   );
 
-  return <primitive object={scene} position={position} scale={scale} />;
+  return (
+    <primitive
+      object={scene}
+      position={position}
+      rotation={[0, (rotationY * Math.PI) / 180, 0]}
+      scale={scale}
+    />
+  );
 }
 
 /**
@@ -103,6 +112,40 @@ export function BlenderCars({ garage, seed }: { garage: GarageSpec; seed: number
             paintIndex={(seed + index) % 3}
             position={[garage.x + offset, 0, garage.z]}
             scale={scale}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * The occupied bays of the communal parking court (`site.ts` PARKING).
+ * Same models, paints and uniform fit-shrink as the plot cars; bays are
+ * 5 m deep, so a Purosangue shrinks slightly, exactly as in a carport.
+ */
+export function CommunalBlenderCars() {
+  React.useEffect(() => {
+    Object.values(BLENDER_CAR_URLS).forEach((url) => useGLTF.preload(url));
+  }, []);
+
+  const bays = parkingBays();
+
+  return (
+    <>
+      {PARKING_CARS.map((car) => {
+        const bay = bays[car.bay];
+        if (!bay) return null;
+        const fit = Math.min(1, (PARKING.bayDepth - 0.35) / carSpec(car.model).length);
+        const scale = Math.min(1, Math.max(0.7, fit));
+        return (
+          <BlenderCar
+            key={car.bay}
+            model={car.model}
+            paintIndex={car.paintIndex}
+            position={[bay.x, 0, bay.z]}
+            scale={scale}
+            rotationY={bay.rotationY}
           />
         );
       })}

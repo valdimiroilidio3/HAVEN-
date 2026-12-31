@@ -30,7 +30,7 @@ export function Boundary() {
           <mesh position={[wall.x, 0.6, wall.z]} material={m.render} castShadow receiveShadow>
             <boxGeometry args={[wall.w, 1.2, wall.d]} />
           </mesh>
-          <mesh position={[wall.x, 1.24, wall.z]} material={m.stone} castShadow>
+          <mesh position={[wall.x, 1.24, wall.z]} material={m.stone} castShadow receiveShadow>
             <boxGeometry args={[wall.w + 0.12, 0.1, wall.d + 0.12]} />
           </mesh>
         </group>
@@ -42,7 +42,7 @@ export function Boundary() {
             <boxGeometry args={[0.9, 3.2, 0.9]} />
           </mesh>
         ))}
-        <mesh position={[0, 3.35, 0]} material={m.charcoal} castShadow>
+        <mesh position={[0, 3.35, 0]} material={m.charcoal} castShadow receiveShadow>
           <boxGeometry args={[7.1, 0.3, 0.6]} />
         </mesh>
         <GateSign />

@@ -13,8 +13,9 @@ import { Boundary } from "./site/Boundary";
 import { Exposure, Lighting, Moon, StreetLamps, SUN_POSITION, THEMES, type TimeOfDay } from "./site/environment";
 import { Plot } from "./site/Plot";
 import { Residents } from "./site/Residents";
+import { CommunalParking } from "./site/CommunalParking";
 import type { SceneEntry } from "./site/types";
-import { garagePlan, plotFootprints, plotRearDepth, poolFor, SITE } from "@/lib/3d/site";
+import { garagePlan, parkingExclusions, plotFootprints, plotRearDepth, poolFor, SITE } from "@/lib/3d/site";
 
 export type { SceneEntry } from "./site/types";
 export type { TimeOfDay } from "./site/environment";
@@ -96,6 +97,13 @@ export function SiteScene({
     [entries],
   );
 
+  // The communal parking court excludes planting and street lighting exactly
+  // like a private plot does — the grove bed is carved around it.
+  const vegetationExclude = React.useMemo(
+    () => [...footprints, ...parkingExclusions()],
+    [footprints],
+  );
+
   return (
     <>
       <color attach="background" args={[theme.background]} />
@@ -119,11 +127,12 @@ export function SiteScene({
       <Roads />
       <Footpaths entries={entries} night={night} />
       <Driveways entries={entries} plots={plots} />
-      <BedBorders exclude={footprints} lowQuality={lowQuality} />
-      <Trees entries={entries} plots={plots} exclude={footprints} lowQuality={lowQuality} night={night} />
-      <Shrubs entries={entries} exclude={footprints} lowQuality={lowQuality} />
-      <Flowers exclude={footprints} lowQuality={lowQuality} />
-      <StreetLamps night={night} lowQuality={lowQuality} exclude={footprints} />
+      <CommunalParking lowQuality={lowQuality} night={night} />
+      <BedBorders exclude={vegetationExclude} lowQuality={lowQuality} />
+      <Trees entries={entries} plots={plots} exclude={vegetationExclude} lowQuality={lowQuality} night={night} />
+      <Shrubs entries={entries} exclude={vegetationExclude} lowQuality={lowQuality} />
+      <Flowers exclude={vegetationExclude} lowQuality={lowQuality} />
+      <StreetLamps night={night} lowQuality={lowQuality} exclude={vegetationExclude} />
       <Lagoon night={night} lowQuality={lowQuality} />
       <SportsPark night={night} lowQuality={lowQuality} />
       <Boundary />

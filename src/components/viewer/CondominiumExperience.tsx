@@ -358,7 +358,7 @@ export function CondominiumExperience({ entries, settings, isAdmin = false, clas
       {webgl === true && (
         <CanvasBoundary fallback={<FallbackScene entries={entries} onSelect={handleSelect} />}>
           <Canvas
-            shadows
+            shadows="soft"
             dpr={lowQuality ? [1, 1.25] : [1, 1.75]}
             camera={{ fov: 36, near: 0.5, far: 22000, position: [62, 52, 88] }}
             gl={{ antialias: true, powerPreference: "high-performance" }}

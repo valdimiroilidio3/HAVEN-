@@ -212,7 +212,7 @@ export function Flowers({ exclude, lowQuality }: { exclude: Rect[]; lowQuality: 
   }, [flowers, tones]);
   const geometry = React.useMemo(() => new THREE.IcosahedronGeometry(0.34, 0), []);
   React.useEffect(() => () => geometry.dispose(), [geometry]);
-  return <instancedMesh ref={ref} args={[geometry, m.flowers, Math.max(1, flowers.length)]} castShadow frustumCulled={false} />;
+  return <instancedMesh ref={ref} args={[geometry, m.flowers, Math.max(1, flowers.length)]} castShadow receiveShadow frustumCulled={false} />;
 }
 
 export function BedBorders({ exclude, lowQuality }: { exclude: Rect[]; lowQuality: boolean }) {
@@ -254,7 +254,7 @@ function ShrubBorder({ exclude }: { exclude: Rect[] }) {
   return (
     <group>
       {positions.map((position, index) => (
-        <mesh key={index} position={[position.x, 0.75, position.z]} material={m.hedge} castShadow>
+        <mesh key={index} position={[position.x, 0.75, position.z]} material={m.hedge} castShadow receiveShadow>
           <icosahedronGeometry args={[0.85, 1]} />
         </mesh>
       ))}
