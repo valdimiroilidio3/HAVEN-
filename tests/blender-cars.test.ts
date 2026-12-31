@@ -23,7 +23,7 @@ const GLB_FILES: Record<CarModel, string> = {
 
 interface GlbJson {
   asset: { version: string };
-  meshes?: { name?: string; primitives: { attributes: { POSITION: number } }[] }[];
+  meshes?: { name?: string; primitives: { attributes: { POSITION: number }; indices?: number }[] }[];
   materials?: { name?: string }[];
   accessors: { min?: number[]; max?: number[]; componentType: number; count: number; bufferView?: number; byteOffset?: number }[];
   bufferViews: { byteOffset?: number; byteLength: number }[];
@@ -86,10 +86,26 @@ describe("Blender GLB cars", () => {
     expect(meshNames).toContain("glasshouse");
     expect(meshNames).toContain("tyre");
     expect(meshNames).toContain("rim");
+    // Stage 01: real brake hardware behind the spokes, not a painted disc.
+    expect(meshNames).toContain("brakeDisc");
+    expect(meshNames).toContain("caliper");
 
     const materialNames = (glb.json.materials ?? []).map((material) => material.name);
     expect(materialNames).toContain("carPaint");
     expect(materialNames).toContain("carGlass");
+    expect(materialNames).toContain("brakeDisc");
+    expect(materialNames).toContain("caliper");
+
+    // Stage 01 geometry budget: the upgrade added real wheel/bodywork detail
+    // (~33k triangles, up from ~27k) but must stay a lightweight scene asset.
+    let triangles = 0;
+    for (const mesh of glb.json.meshes ?? []) {
+      for (const primitive of mesh.primitives) {
+        triangles += (glb.json.accessors[primitive.indices!]?.count ?? 0) / 3;
+      }
+    }
+    expect(triangles).toBeGreaterThan(30_000);
+    expect(triangles).toBeLessThan(45_000);
 
     const spec = carSpec(model);
     const { min, max } = glbBounds(glb.json);

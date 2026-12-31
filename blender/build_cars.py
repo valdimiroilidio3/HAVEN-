@@ -30,7 +30,7 @@ import time
 
 import bpy
 import bmesh
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -105,6 +105,11 @@ def make_materials():
                          emission=srgb("#ff2020"), emission_strength=0.85),
         "plate": mat("plate", srgb("#e8e8e6"), roughness=0.5),
         "grilleBlack": mat("grilleBlack", srgb("#0a0a0b"), roughness=0.92, metallic=0.0),
+        # Stage 01 geometry materials: drilled-steel brake disc and the
+        # painted caliper behind the spokes. Paint/finish refinement is a
+        # later stage; these exist so the geometry reads at studio distance.
+        "brakeDisc": mat("brakeDisc", srgb("#9aa0a4"), roughness=0.45, metallic=0.9),
+        "caliper": mat("caliper", srgb("#a81f1f"), roughness=0.5, metallic=0.2),
     }
 
 
@@ -305,6 +310,93 @@ def torus_x(name, center_b, major, minor, material, arc_from=None, arc_to=None,
     return ob
 
 
+def tyre_mesh(name, center_b, radius, width, material, segments=48):
+    """Tyre as a revolved profile around the Blender X axis: bead, rounded
+    shoulder, crowned tread band with three circumferential grooves cut as
+    geometry (not texture), and an open bead that the rim disc closes off.
+    The old plain torus read as a black donut from every angle."""
+    cx, cy, cz = center_b
+    w, r = width, radius
+    profile = [
+        (-0.36 * w, 0.60 * r), (-0.47 * w, 0.72 * r), (-0.50 * w, 0.87 * r),
+        (-0.455 * w, 0.960 * r), (-0.30 * w, 0.998 * r), (-0.17 * w, 0.978 * r),
+        (0.0, 0.990 * r), (0.17 * w, 0.978 * r), (0.30 * w, 0.998 * r),
+        (0.455 * w, 0.965 * r), (0.50 * w, 0.87 * r), (0.47 * w, 0.72 * r),
+        (0.36 * w, 0.60 * r),
+    ]
+    verts, faces = [], []
+    for i in range(segments):
+        a = 2 * math.pi * i / segments
+        ca, sa = math.cos(a), math.sin(a)
+        for (ax, rad) in profile:
+            verts.append((cx + ax, cy + rad * ca, cz + rad * sa))
+    np_ = len(profile)
+    for i in range(segments):
+        i2 = (i + 1) % segments
+        for j in range(np_ - 1):
+            a0, b0 = i * np_ + j, i2 * np_ + j
+            faces.append((a0, b0, b0 + 1, a0 + 1))
+    ob = mesh_obj(name, verts, faces, material)
+    recalc_normals(ob)
+    return ob
+
+
+def ellipsoid(name, center_b, radii_b, material, seg_u=24, seg_v=12):
+    """Parametric ellipsoid in Blender coords (radii = x, length-y, up-z)."""
+    cx, cy, cz = center_b
+    rx, ry, rz = radii_b
+    verts, faces = [], []
+    for i in range(seg_v + 1):
+        phi = math.pi * i / seg_v
+        for j in range(seg_u):
+            th = 2 * math.pi * j / seg_u
+            verts.append((cx + rx * math.sin(phi) * math.cos(th),
+                          cy + ry * math.sin(phi) * math.sin(th),
+                          cz + rz * math.cos(phi)))
+    for i in range(seg_v):
+        for j in range(seg_u):
+            a0 = i * seg_u + j
+            b0 = i * seg_u + (j + 1) % seg_u
+            c0 = (i + 1) * seg_u + (j + 1) % seg_u
+            d0 = (i + 1) * seg_u + j
+            faces.append((a0, b0, c0, d0))
+    ob = mesh_obj(name, verts, faces, material)
+    recalc_normals(ob)
+    return ob
+
+
+def rotate_about(obj, center_b, euler_b):
+    """Rotate an object's baked world-space vertices about a pivot point."""
+    rot = Euler(euler_b).to_matrix()
+    c = Vector(center_b)
+    for v in obj.data.vertices:
+        v.co = c + rot @ (v.co - c)
+    obj.data.update()
+    return obj
+
+
+def tapered_spoke(name, center_b, angle, r_root, r_tip, w_root, w_tip, thick, material):
+    """One wheel spoke: a trapezoidal prism from hub to rim lip, rotated
+    about the wheel's X axis. Wider at the root than at the tip, like the
+    forged spokes these cars actually wear (the old spokes were parallel
+    slabs floating over a flat disc)."""
+    cx, cy, cz = center_b
+    verts = []
+    for (zz, ww) in ((r_root, w_root), (r_tip, w_tip)):
+        for (xx, yy) in ((-thick / 2, -ww / 2), (thick / 2, -ww / 2),
+                         (thick / 2, ww / 2), (-thick / 2, ww / 2)):
+            verts.append((cx + xx, cy + yy, cz + zz))
+    faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4),
+             (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    ob = mesh_obj(name, verts, faces, material, smooth=False)
+    rot = Matrix.Rotation(angle, 4, "X")
+    c = Vector(center_b)
+    for v in ob.data.vertices:
+        v.co = c + rot @ (v.co - c)
+    ob.data.update()
+    return ob
+
+
 def loft(name, stations_z, rings, material, level=2):
     """rings: list per station of (x, height) spec-space points."""
     verts = []
@@ -336,21 +428,32 @@ def loft(name, stations_z, rings, material, level=2):
 
 
 def body_ring(st, inflate=1.005):
+    """One body cross-section. Stage 01 refinement: the ring gained a
+    shoulder highlight line, a swale tuck along the doors and a tucked sill,
+    so the flank is three surfaces instead of one slab between crown and
+    underside. Widest point stays within the published width (+0.4%)."""
     hw, b, t = st["halfWidth"] * inflate, st["bottom"], st["top"]
+    span = t - b
     pts = []
     for u in (-1, -0.78, -0.55, -0.3, 0, 0.3, 0.55, 0.78, 1):
         pts.append((u * hw * 0.985, t + 0.012 * (1 - u * u)))
-    pts.append((hw, t - (t - b) * 0.28))
-    pts.append((hw * 0.998, b + (t - b) * 0.52))
-    pts.append((hw * 0.95, b + 0.055))
-    pts.append((hw * 0.8, b))
+    pts.append((hw * 0.998, t - span * 0.16))   # shoulder highlight
+    # hw already carries the 1.005 inflation, so the shoulder stays inside
+    # the published width while reading as a crisp highlight line.
+    pts.append((hw * 0.998, b + span * 0.42))   # upper door
+    pts.append((hw * 0.972, b + span * 0.62))   # door swale tuck
+    pts.append((hw * 0.945, b + 0.10))          # lower door
+    pts.append((hw * 0.88, b + 0.03))           # sill tuck
+    pts.append((hw * 0.78, b))
     pts.append((hw * 0.4, b))
     pts.append((0, b - 0.004))
     pts.append((-hw * 0.4, b))
-    pts.append((-hw * 0.8, b))
-    pts.append((-hw * 0.95, b + 0.055))
-    pts.append((-hw * 0.998, b + (t - b) * 0.52))
-    pts.append((-hw, t - (t - b) * 0.28))
+    pts.append((-hw * 0.78, b))
+    pts.append((-hw * 0.88, b + 0.03))
+    pts.append((-hw * 0.945, b + 0.10))
+    pts.append((-hw * 0.972, b + span * 0.62))
+    pts.append((-hw * 0.998, b + span * 0.42))
+    pts.append((-hw * 1.004, t - span * 0.16))
     return pts
 
 
@@ -420,40 +523,41 @@ def roof_panel(spec, mats):
 
 
 def build_wheel(parts, mats, spec, sign_x, axle_z, radius, tyre_w):
+    """One wheel, Stage 01 architecture (outboard -> inboard):
+    tyre sidewall proudest, then the rim lip ring, tapered spokes, hub and
+    centre cap, with the brake disc and caliper visible behind the spokes.
+    The previous wheel was a plain torus over a flat disc with parallel
+    slab spokes and a black disc pretending to be a brake."""
     hw_axle = interp(spec["body"], axle_z, "halfWidth")
     cx = sign_x * (hw_axle - tyre_w / 2 + 0.012)
     centre_b = Vector((cx, -axle_z, radius))
     x_out = abs(cx) + tyre_w / 2
 
-    tube = tyre_w * 0.46
-    parts["tyre"].append(torus_x("tyre", centre_b, radius - tube, tube, mats["tyre"],
-                                 major_seg=48, minor_seg=16))
+    parts["tyre"].append(tyre_mesh("tyre", centre_b, radius, tyre_w, mats["tyre"],
+                                   segments=48))
 
-    rim_cx = sign_x * (x_out - 0.035)
-    parts["rim"].append(cyl_x("rim", (rim_cx - sign_x * 0.032, centre_b.y, centre_b.z),
-                              radius * 0.60, 0.018, mats["rim"]))
-    parts["rim"].append(cyl_x("hub", (rim_cx + sign_x * 0.002, centre_b.y, centre_b.z),
-                              radius * 0.17, 0.03, mats["rim"]))
-    spoke_len = radius * 0.52
+    # Brake disc + caliper, recessed behind the spokes.
+    disc_x = x_out - 0.062
+    parts["brakeDisc"].append(cyl_x("brakeDisc", (disc_x, centre_b.y, centre_b.z),
+                                    radius * 0.615, 0.02, mats["brakeDisc"], 36))
+    parts["caliper"].append(box("caliper",
+                                (disc_x, centre_b.y + radius * 0.34, centre_b.z + radius * 0.36),
+                                (0.034, radius * 0.50, radius * 0.40), mats["caliper"], 0.008))
+
+    # Rim lip ring at the outer face, then tapered spokes, hub, centre cap.
+    parts["rim"].append(torus_x("rimLip", (x_out - 0.024, centre_b.y, centre_b.z),
+                                radius * 0.625, 0.013, mats["rim"],
+                                major_seg=36, minor_seg=8))
+    spoke_x = x_out - 0.026
     for k in range(5):
         a = math.radians(k * 72 + 18)
-        sc = Vector((rim_cx, centre_b.y, centre_b.z + spoke_len * 0.52))
-        size = (0.02, radius * 0.16, spoke_len)
-        cx0, cy0, cz0 = sc
-        hx, hy, hz = size[0] / 2, size[1] / 2, size[2] / 2
-        verts = [
-            (cx0 - hx, cy0 - hy, cz0 - hz), (cx0 + hx, cy0 - hy, cz0 - hz),
-            (cx0 + hx, cy0 + hy, cz0 - hz), (cx0 - hx, cy0 + hy, cz0 - hz),
-            (cx0 - hx, cy0 - hy, cz0 + hz), (cx0 + hx, cy0 - hy, cz0 + hz),
-            (cx0 + hx, cy0 + hy, cz0 + hz), (cx0 - hx, cy0 + hy, cz0 + hz),
-        ]
-        rot = Matrix.Rotation(a, 4, "X")
-        verts = [tuple(centre_b + rot @ (Vector(v) - centre_b)) for v in verts]
-        faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-        parts["rim"].append(mesh_obj("spoke", verts, faces, mats["rim"], smooth=False))
-    parts["trimBlack"].append(cyl_x("innerdisc", (sign_x * (x_out - 0.045),
-                                                  centre_b.y, centre_b.z),
-                                    radius * 0.595, 0.01, mats["trimBlack"]))
+        parts["rim"].append(tapered_spoke(
+            "spoke", (spoke_x, centre_b.y, centre_b.z), a,
+            radius * 0.10, radius * 0.595, radius * 0.205, radius * 0.14, 0.028, mats["rim"]))
+    parts["rim"].append(cyl_x("hub", (x_out - 0.030, centre_b.y, centre_b.z),
+                              radius * 0.155, 0.032, mats["rim"]))
+    parts["trimBlack"].append(cyl_x("centreCap", (x_out - 0.012, centre_b.y, centre_b.z),
+                                    radius * 0.05, 0.01, mats["trimBlack"]))
 
 
 def arch_trim(parts, mats, spec, sign_x, axle_z, radius, paint_key):
@@ -463,7 +567,8 @@ def arch_trim(parts, mats, spec, sign_x, axle_z, radius, paint_key):
     a0 = math.radians(5)
     a1 = math.radians(175)
     mat = mats["carPaint"] if paint_key == "carPaint" else mats["trimBlack"]
-    parts[paint_key].append(torus_x("arch", centre_b, radius + 0.018, 0.021,
+    tube = 0.034 if paint_key == "trimBlack" else 0.024
+    parts[paint_key].append(torus_x("arch", centre_b, radius + 0.02, tube,
                                     mat, arc_from=a0, arc_to=a1, major_seg=36, minor_seg=10))
 
 
@@ -471,7 +576,8 @@ def build_model(model, spec, mats):
     L, W, H = spec["length"], spec["width"], spec["height"]
     front_z, rear_z = L / 2, -L / 2
     parts = {"carPaint": [], "trimBlack": [], "rim": [], "tyre": [],
-             "lightFront": [], "lightRear": [], "plate": []}
+             "lightFront": [], "lightRear": [], "plate": [],
+             "brakeDisc": [], "caliper": [], "carGlass": []}
 
     zs, rings = body_stations(spec)
     body = loft("body", zs, rings, mats["carPaint"], level=2)
@@ -487,6 +593,30 @@ def build_model(model, spec, mats):
         build_wheel(parts, mats, spec, sx, -wb / 2, spec["rearWheelRadius"], spec["rearTyreWidth"])
         arch_trim(parts, mats, spec, sx, wb / 2, spec["wheelRadius"], arch_key)
         arch_trim(parts, mats, spec, sx, -wb / 2, spec["rearWheelRadius"], arch_key)
+
+    if spec["bonnetDomes"]:
+        # Twin bonnet domes (12Cilindri): low ellipsoids sunk into the hood so
+        # only a shallow crown stands proud, pitched to the hood slope. The
+        # TS fallback records the same feature as a flag only.
+        for sx in (-1, 1):
+            dome_c = S(sx * 0.30, 0.802, 1.62)
+            dome = ellipsoid("bonnetDome", dome_c, (0.19, 0.34, 0.02), mats["carPaint"])
+            rotate_about(dome, dome_c, (0.12, 0, 0))
+            parts["carPaint"].append(dome)
+
+    # Hood shut-lines: thin dark strips segmented along the hood surface so
+    # they follow its slope instead of floating off it.
+    hood_zs = [2.02, 1.72, 1.42, 1.12, 0.9]
+    for sx in (-1, 1):
+        for za, zb in zip(hood_zs, hood_zs[1:]):
+            ta, tb = interp(spec["body"], za, "top"), interp(spec["body"], zb, "top")
+            xa = sx * interp(spec["body"], za, "halfWidth") * 0.74
+            xb = sx * interp(spec["body"], zb, "halfWidth") * 0.74
+            seg_len = math.hypot(za - zb, tb - ta) + 0.02
+            centre = ((xa + xb) / 2, (ta + tb) / 2 + 0.001, (za + zb) / 2)
+            strip = box_spec("hoodLine", centre, (0.014, 0.005, seg_len), mats["trimBlack"], 0.0)
+            rotate_about(strip, S(*centre), (math.atan2(tb - ta, za - zb), 0, 0))
+            parts["trimBlack"].append(strip)
 
     front_top = interp(spec["body"], front_z - 0.05, "top")
     if spec["nose"] == "shark":
@@ -558,6 +688,48 @@ def build_model(model, spec, mats):
                                           (0.17, 0.07, 0.09), mats["carPaint"], 0.012))
         parts["trimBlack"].append(box_spec("stalk", (sx * (W / 2 - 0.07), belt + 0.02, mz),
                                            (0.26, 0.035, 0.035), mats["trimBlack"], 0.006))
+
+    # Sills between the axles: a blade the flank tucks into (paint on the
+    # coupés, black cladding on the Purosangue, matching its arch trim).
+    sill_key = "trimBlack" if spec["archCladding"] else "carPaint"
+    sill_mat = mats["trimBlack"] if sill_key == "trimBlack" else mats["carPaint"]
+    sill_len = wb - spec["wheelRadius"] - spec["rearWheelRadius"] - 0.14
+    sill_half = interp(spec["body"], 0, "halfWidth")
+    sill_y = interp(spec["body"], 0, "bottom") + 0.06
+    for sx in (-1, 1):
+        parts[sill_key].append(box_spec(
+            "sill", (sx * sill_half * 0.915, sill_y, 0),
+            (0.045, 0.1, sill_len), sill_mat, 0.015))
+        # Door handles: small horizontal pulls just under the beltline.
+        handle_zs = [0.45, -0.55] if spec["nose"] == "slit" else [0.18]
+        for hz in handle_zs:
+            hx = interp(spec["body"], hz, "halfWidth") * 1.004
+            parts["trimBlack"].append(box_spec(
+                "handle", (sx * hx, belt - 0.10, hz),
+                (0.014, 0.02, 0.15), mats["trimBlack"], 0.004))
+        # Mirror glass inset on the rear face of the mirror head.
+        parts["carGlass"].append(box_spec(
+            "mirrorGlass", (sx * (W / 2 + 0.02), belt + 0.045, mz - 0.047),
+            (0.13, 0.05, 0.006), mats["carGlass"], 0.002))
+
+    # Wiper blades parked at the windshield base, just proud of the body top.
+    wz = 0.74
+    wy = interp(spec["body"], wz, "top") + 0.04
+    for sx in (-1, 1):
+        parts["trimBlack"].append(box_spec(
+            "wiper", (sx * 0.26, wy, wz), (0.44, 0.013, 0.028), mats["trimBlack"], 0.003))
+
+    # Diffuser fins under the rear valance.
+    for fx in (-0.42, -0.21, 0.21, 0.42):
+        parts["trimBlack"].append(box_spec(
+            "diffuserFin", (fx, 0.34, rear_z + 0.05),
+            (0.012, 0.1, 0.12), mats["trimBlack"], 0.002))
+
+    # Dark exhaust inners, recessed just inside the chrome tips.
+    for ex in ex_xs:
+        parts["trimBlack"].append(cyl_y(
+            "exhaustInner", S(ex, ex_y, rear_z + 0.013), 0.0145, 0.005,
+            mats["grilleBlack"], 16))
 
     root = bpy.data.objects.new(f"car_{model}", None)
     bpy.context.collection.objects.link(root)
@@ -719,6 +891,15 @@ def main():
             cam.location = (-6.4, 7.6, 2.1)
             look_at(cam, (0, 0, 0.5))
             scene.render.filepath = os.path.join(RENDER_DIR, f"{model}-rear.png")
+            bpy.ops.render.render(write_still=True)
+            # Stage 01 QC views: pure side profile and an elevated three-quarter.
+            cam.location = (10.8, 0, 1.15)
+            look_at(cam, (0, 0, 0.55))
+            scene.render.filepath = os.path.join(RENDER_DIR, f"{model}-side.png")
+            bpy.ops.render.render(write_still=True)
+            cam.location = (4.2, -4.6, 8.5)
+            look_at(cam, (0, 0, 0.4))
+            scene.render.filepath = os.path.join(RENDER_DIR, f"{model}-top.png")
             bpy.ops.render.render(write_still=True)
             cam.location = (6.4, -7.6, 2.0)
             look_at(cam, (0, 0, 0.5))

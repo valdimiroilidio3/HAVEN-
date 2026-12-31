@@ -44,6 +44,9 @@ export interface HavenMaterials {
   /** Car paint variants for the parking bays. */
   carPaint: THREE.MeshStandardMaterial[];
   carGlass: THREE.MeshStandardMaterial;
+  /** Stage 01 wheel hardware (fallback cars): brake disc steel and caliper. */
+  brakeDisc: THREE.MeshStandardMaterial;
+  caliper: THREE.MeshStandardMaterial;
 }
 
 let cached: HavenMaterials | null = null;
@@ -254,6 +257,8 @@ export function getMaterials(): HavenMaterials {
       transparent: true,
       opacity: 0.82,
     }),
+    brakeDisc: standard({ color: new THREE.Color("#9aa0a4"), roughness: 0.45, metalness: 0.9 }),
+    caliper: standard({ color: new THREE.Color("#a81f1f"), roughness: 0.5, metalness: 0.2 }),
   };
   return cached;
 }

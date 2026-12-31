@@ -13,7 +13,7 @@ cena (casas, lotes, piscina, habitantes) continua procedural em TypeScript.
 | `scripts/export-blender-spec.ts` | gera o JSON a partir de `src/lib/3d/car.ts` (fonte única) |
 | `public/models/ferrari-*.glb` | malhas finais (~0,5 MB cada), servidas em `/models/…` |
 | `src/components/three/site/BlenderCars.tsx` | carrega, tinta por parcela e posiciona os GLB |
-| `docs/blender/*.png` | evidência visual (Cycles, frente + traseira de cada modelo) |
+| `docs/blender/*.png` | evidência visual (Cycles: studio 3/4, traseira, perfil lateral e vista elevada de cada modelo) |
 | `blender/build_textures.py` | gera os conjuntos PBR tileable (albedo/normal/roughness) dos materiais do sítio; render still `docs/blender/materials-studio.png` |
 | `public/textures/<material>-*.{jpg,png}` | mapas finais (~20 MB no total), servidos em `/textures/…` e ligados em `materials.ts` |
 
@@ -56,10 +56,10 @@ Com o Blender instalado em vez de `bpy` via pip:
   nem um scan do carro real. A assinatura de cada modelo está no nariz
   (grelha shark do Roma, visor do 12Cilindri, faixa alta do Purosangue),
   na silhueta e nas tabelas de medidas publicadas.
-- O disco escuro atrás dos raios pode ser parcialmente tapado pela
+- O disco de travão atrás dos raios pode ser parcialmente tapado pela
   carroçaria em alguns ângulos (a carroçaria não tem recorte de arco real;
   a roda está embutida como no procedural).
-- Custo: ~9 meshes por carro × 18 carros ≈ +160 draw calls face ao merged
+- Custo: ~11 meshes por carro × 18 carros ≈ +200 draw calls face ao merged
   procedural em qualidade alta. Em `lowQuality` mantém-se o caminho merged.
 - Píxeis WebGL no browser continuam **por verificar** neste ambiente (sem
   GPU); a prova visual é o render Cycles do Blender mais os testes de
@@ -74,6 +74,28 @@ Com o Blender instalado em vez de `bpy` via pip:
   ocupados, mesma rotação de modelo/pintura e encolhimento uniforme para
   a profundidade de 5 m. Com `lowQuality` ou falha de asset, o court usa
   os carros procedurais merged, como as plots.
+
+## Stage 01 — Geometria automóvel (feito)
+
+Upgrade exclusivamente geométrico dos três carros (ver
+`docs/AUTOMOTIVE-STAGE-01.md` para a auditoria completa):
+
+- **Pneu revolvido** com perfil real (talão, ombro arredondado, banda de
+  rolamento coroada com três sulcos circunferenciais em geometria) em vez
+  do toro liso.
+- **Roda completa**: lip ring, cinco raios trapezoidais cónicos, cubo e
+  tampa central, com **disco de travão** em aço e **pinça** pintada visíveis
+  atrás dos raios (materiais `brakeDisc`/`caliper`).
+- **Carroçaria esculpida**: anel de secção com linha de ombro, quebra
+  (“swale”) nas portas e soleira recuada; saias entre eixos; linhas de
+  fecho do capô segmentadas ao longo da superfície; domes do capô do
+  12Cilindri como elevações largas e baixas.
+- **Detalhes estruturais**: puxadores, vidro dos espelhos, limpas-vidros na
+  base do para-brisas, aletas do difusor e miolos escuros dos escapes.
+- Orçamento: ~33 mil triângulos/carro (antes ~27,5 mil), 11 meshes,
+  GLB ~0,61–0,63 MB. O fallback procedural (`car.ts`) recebeu os mesmos
+  detalhes. Posições, dimensões publicadas e materiais de pintura não
+  mudaram (Stage 02 tratará de pintura/PBR).
 
 ## Próximos passos possíveis (fatias seguintes, não feitas)
 
