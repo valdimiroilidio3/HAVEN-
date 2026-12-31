@@ -269,7 +269,7 @@ export function mulberry32(seed: number): () => number {
 
 /** Tree silhouette families. Kept explicit so the renderer can build four
  *  merged canopies and vary colour per instance. */
-export const TREE_KINDS = ["broadleaf", "conifer", "poplar", "olive"] as const;
+export const TREE_KINDS = ["broadleaf", "cork", "conifer", "poplar", "olive"] as const;
 export type TreeKind = (typeof TREE_KINDS)[number];
 
 export interface TreeInstance {
@@ -288,22 +288,22 @@ export interface TreeInstance {
 export const PLANTING_BEDS: Array<Rect & { mix: TreeKind[] }> = [
   // West meadow between the sports park and the circuit, north of the park
   // house (which owns the stretch between the service road and the south row).
-  { minX: -62.5, maxX: -41.5, minZ: -58, maxZ: 7, mix: ["olive", "olive", "conifer", "broadleaf"] },
-  { minX: -62.5, maxX: -41.5, minZ: 52, maxZ: 64, mix: ["olive", "broadleaf"] },
+  { minX: -62.5, maxX: -41.5, minZ: -58, maxZ: 7, mix: ["olive", "olive", "conifer", "cork"] },
+  { minX: -62.5, maxX: -41.5, minZ: 52, maxZ: 64, mix: ["olive", "cork"] },
   // Inside the circuit, north of the lagoon.
-  { minX: -31, maxX: 31, minZ: -26, maxZ: -18.5, mix: ["broadleaf", "poplar", "olive"] },
+  { minX: -31, maxX: 31, minZ: -26, maxZ: -18.5, mix: ["cork", "poplar", "olive"] },
   // Inside the circuit, south of the lagoon.
   { minX: -31, maxX: 31, minZ: 20, maxZ: 36, mix: ["broadleaf", "olive", "poplar"] },
   // Inside the circuit, flanking the lagoon.
-  { minX: -32.5, maxX: -23, minZ: -10, maxZ: 18, mix: ["olive", "broadleaf"] },
-  { minX: 23, maxX: 32.5, minZ: -10, maxZ: 18, mix: ["olive", "broadleaf"] },
+  { minX: -32.5, maxX: -23, minZ: -10, maxZ: 18, mix: ["olive", "cork"] },
+  { minX: 23, maxX: 32.5, minZ: -10, maxZ: 18, mix: ["olive", "cork"] },
   // Boulevard verges.
   { minX: -9.5, maxX: -5.5, minZ: 46, maxZ: 76, mix: ["poplar", "poplar", "broadleaf"] },
   { minX: 5.5, maxX: 9.5, minZ: 46, maxZ: 76, mix: ["poplar", "poplar", "broadleaf"] },
   // Corner groves outside the housing rows.
-  { minX: 42, maxX: 70, minZ: -62, maxZ: -38, mix: ["broadleaf", "conifer", "olive"] },
-  { minX: 44, maxX: 70, minZ: 44, maxZ: 76, mix: ["broadleaf", "poplar", "olive"] },
-  { minX: -98, maxX: -66, minZ: 66, maxZ: 76, mix: ["olive", "broadleaf"] },
+  { minX: 42, maxX: 70, minZ: -62, maxZ: -38, mix: ["cork", "conifer", "olive"] },
+  { minX: 44, maxX: 70, minZ: 44, maxZ: 76, mix: ["cork", "poplar", "olive"] },
+  { minX: -98, maxX: -66, minZ: 66, maxZ: 76, mix: ["olive", "cork"] },
   // Parking apron planting west of the sports clubhouse.
   { minX: -98, maxX: -94, minZ: -58, maxZ: 60, mix: ["conifer", "poplar"] },
 ];
@@ -381,7 +381,7 @@ export function scatterTrees({ houses, count = 96, seed = 20261021, region, keep
   const rand = mulberry32(seed);
   const houseBoxes = houses.map((h) => houseBounds(h.position, h.typology, h.rotationY, HOUSE_CLEARANCE));
   const beds = region
-    ? [{ ...region, mix: ["broadleaf", "olive", "poplar", "conifer"] as TreeKind[] }]
+    ? [{ ...region, mix: ["broadleaf", "cork", "olive", "poplar", "conifer"] as TreeKind[] }]
     : plantingBeds(exclude);
   const trees: TreeInstance[] = [];
   let attempts = 0;

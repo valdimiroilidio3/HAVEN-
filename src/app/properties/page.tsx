@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "The residences",
-  description: "All thirteen HAVEN® residences, with typology, useful area, outdoor area and commercial availability.",
+  description: "The thirteen-home HAVEN® composition and its published residences, with typology, useful area, outdoor area and commercial availability.",
 };
 
 export default async function PropertiesPage({
@@ -52,8 +52,10 @@ export default async function PropertiesPage({
           <p className="label-micro text-ink-400">The condominium</p>
           <h1 className="display mt-4 text-[2.8rem] leading-none sm:text-[4rem]">Thirteen residences</h1>
           <p className="mt-5 max-w-xl text-sm leading-relaxed text-ink-600">
-            Three T1, three T2, four T3 and three T4 houses. Availability is read directly from the management platform; sold and
-            reserved houses remain visible so the composition of the condominium is honest.
+            The approved composition is thirteen houses — three T1, three T2, four T3 and three T4. This demonstration inventory
+            publishes {properties.length} of them; H05 (T2) and H13 (T4) are withheld from the public listing. Availability is read
+            directly from the management platform; sold and reserved houses remain visible so the composition stays honest. Filter
+            counts below refer to published residences.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-2">
@@ -127,7 +129,9 @@ export default async function PropertiesPage({
             </div>
           )}
           <p className="mt-8 text-[0.65rem] leading-relaxed text-ink-400">
-            Demonstration inventory. Areas and prices are prototypes pending architectural and commercial validation.
+            Demonstration inventory: {properties.length} of the 13-home composition are published here (H05 and H13 withheld).
+            Areas and prices are prototypes pending architectural and commercial validation, and the contacts shown on the home
+            page are demonstration details, not confirmed commercial contacts.
           </p>
         </div>
       </main>

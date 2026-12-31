@@ -20,7 +20,8 @@ import { ResidentsPanel } from "@/components/viewer/ResidentsPanel";
 import { HOUSE_CONFIG, houseHeaderHeight } from "@/components/three/house-geometry";
 import { footprintFor, houseFrame, type ViewName } from "@/lib/3d/framing";
 import { FloorPlan2D, PlanLegend } from "@/components/plan/FloorPlan2D";
-import { poolFor } from "@/lib/3d/site";
+import { poolFor, SITE } from "@/lib/3d/site";
+import { isNightTime, TIME_PRESETS, type TimeOfDay } from "@/components/three/site/environment";
 
 const InteriorExperience = dynamic(() => import("@/components/viewer/InteriorExperience").then((m) => m.InteriorExperience), {
   ssr: false,
@@ -73,11 +74,13 @@ function CameraRig({
   mode,
   resetToken,
   orbitToken,
+  reducedMotion,
 }: {
   focus: { x: number; z: number; rotationY: number; typology: Typology; view?: ViewName } | null;
   mode: "site" | "plan";
   resetToken: number;
   orbitToken: number;
+  reducedMotion: boolean;
 }) {
   const { camera } = useThree();
   const gl = useThree((state) => state.gl);
@@ -90,6 +93,10 @@ function CameraRig({
   const destination = React.useRef(new THREE.Vector3(96, 74, 132));
   const lookAt = React.useRef(new THREE.Vector3(-13, 2, 7));
   const animating = React.useRef(false);
+  // The 360° tour only starts when the tour token actually changes (house
+  // selected or 360° pressed). A viewpoint preset changes `focus` without a
+  // new token, so it flies straight to the requested frame instead.
+  const lastTourToken = React.useRef(orbitToken);
   const orbit = React.useRef<{
     center: THREE.Vector3;
     radius: number;
@@ -128,28 +135,45 @@ function CameraRig({
       });
       lookAt.current.set(frame.target.x, frame.target.y, frame.target.z);
       destination.current.set(frame.position.x, frame.position.y, frame.position.z);
-      const distance = Math.hypot(frame.position.x - focus.x, frame.position.z - focus.z);
-      const height = frame.position.y;
-      const center = new THREE.Vector3(frame.target.x, frame.target.y, frame.target.z);
-      orbit.current = {
-        center,
-        radius: Math.max(12, distance * 1.18),
-        height: Math.max(6.5, height * 0.9),
-        startRadius: Math.max(4, camera.position.distanceTo(center)),
-        startHeight: camera.position.y,
-        startAngle: Math.atan2(camera.position.z - focus.z, camera.position.x - focus.x),
-        startedAt: performance.now(),
-        duration: 9000,
-      };
-      if (controls) controls.enabled = false;
+      const shouldTour = !reducedMotion && orbitToken !== lastTourToken.current;
+      lastTourToken.current = orbitToken;
+      if (shouldTour) {
+        const distance = Math.hypot(frame.position.x - focus.x, frame.position.z - focus.z);
+        const height = frame.position.y;
+        const center = new THREE.Vector3(frame.target.x, frame.target.y, frame.target.z);
+        orbit.current = {
+          center,
+          radius: Math.max(12, distance * 1.18),
+          height: Math.max(6.5, height * 0.9),
+          startRadius: Math.max(4, camera.position.distanceTo(center)),
+          startHeight: camera.position.y,
+          startAngle: Math.atan2(camera.position.z - focus.z, camera.position.x - focus.x),
+          startedAt: performance.now(),
+          duration: 9000,
+        };
+        if (controls) controls.enabled = false;
+      } else {
+        orbit.current = null;
+        if (controls) controls.enabled = true;
+      }
     } else {
       orbit.current = null;
       if (controls) controls.enabled = true;
       lookAt.current.set(-13, 2, 7);
       destination.current.set(96, 74, 132);
     }
+    if (reducedMotion) {
+      // Reduced motion: settle on the frame immediately, no fly-through.
+      camera.position.copy(destination.current);
+      if (controls) {
+        controls.target.copy(lookAt.current);
+        controls.update();
+      }
+      animating.current = false;
+      return;
+    }
     animating.current = true;
-  }, [focus, mode, resetToken, orbitToken, camera, controls]);
+  }, [focus, mode, resetToken, orbitToken, camera, controls, reducedMotion]);
 
   React.useEffect(() => {
     if (!controls) return;
@@ -194,14 +218,29 @@ function CameraRig({
       if (progress >= 1) stopOrbit();
       return;
     }
-    if (!animating.current) return;
-    const alpha = 1 - Math.exp(-4.5 * Math.min(delta, 0.1));
-    camera.position.lerp(destination.current, alpha);
-    if (controls) {
-      controls.target.lerp(lookAt.current, alpha);
-      controls.update();
+    if (animating.current) {
+      const alpha = 1 - Math.exp(-4.5 * Math.min(delta, 0.1));
+      camera.position.lerp(destination.current, alpha);
+      if (controls) {
+        controls.target.lerp(lookAt.current, alpha);
+        controls.update();
+      }
+      if (camera.position.distanceTo(destination.current) < 0.2) animating.current = false;
     }
-    if (camera.position.distanceTo(destination.current) < 0.2) animating.current = false;
+    // Architectural limits the controls cannot express on their own: the
+    // look-at point stays inside the fence, and the camera never drops
+    // below standing height over the terrain in site mode.
+    if (controls) {
+      const target = controls.target;
+      if (mode === "plan") {
+        target.y = 0;
+      } else {
+        target.x = THREE.MathUtils.clamp(target.x, SITE.fence.minX, SITE.fence.maxX);
+        target.z = THREE.MathUtils.clamp(target.z, SITE.fence.minZ, SITE.fence.maxZ);
+        target.y = THREE.MathUtils.clamp(target.y, 0, 20);
+      }
+    }
+    if (mode === "site" && camera.position.y < 1.6) camera.position.y = 1.6;
   });
 
   React.useEffect(() => () => stopOrbit(), [stopOrbit]);
@@ -250,6 +289,27 @@ function useLowQuality(): [boolean, React.Dispatch<React.SetStateAction<boolean>
   return [low, setLow];
 }
 
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = React.useState(false);
+  React.useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return reduced;
+}
+
+/** Architectural viewpoints offered for the selected residence. */
+const HOUSE_VIEW_OPTIONS: Array<{ id: ViewName; label: string }> = [
+  { id: "hero", label: "Hero" },
+  { id: "facade", label: "Facade" },
+  { id: "detail", label: "Entrance" },
+  { id: "aerial", label: "Aerial" },
+  { id: "context", label: "Context" },
+];
+
 const STATUS_FILTERS: Array<{ value: "all" | PropertyStatus; label: string }> = [
   { value: "all", label: "All statuses" },
   { value: "available", label: PROPERTY_STATUS_LABELS.available },
@@ -265,7 +325,9 @@ export function CondominiumExperience({ entries, settings, isAdmin = false, clas
   const [mode, setMode] = React.useState<"site" | "plan">("site");
   const [resetToken, setResetToken] = React.useState(0);
   const [orbitToken, setOrbitToken] = React.useState(0);
-  const [timeOfDay, setTimeOfDay] = React.useState<"day" | "night">("day");
+  const [timeOfDay, setTimeOfDay] = React.useState<TimeOfDay>("day");
+  const [houseView, setHouseView] = React.useState<ViewName>("hero");
+  const reducedMotion = usePrefersReducedMotion();
   const [ready, setReady] = React.useState(false);
   const [interiorOpen, setInteriorOpen] = React.useState(false);
   const [showFilters, setShowFilters] = React.useState(false);
@@ -305,9 +367,9 @@ export function CondominiumExperience({ entries, settings, isAdmin = false, clas
       z: selectedEntry.position.publishedZ,
       rotationY: selectedEntry.position.publishedRotationY,
       typology: selectedEntry.property.typology,
-      view: "hero" as ViewName,
+      view: houseView,
     };
-  }, [selectedEntry, mode]);
+  }, [selectedEntry, mode, houseView]);
 
   const selectedPool = React.useMemo(
     () => (selected ? poolFor(selected.code, selected.typology) : null),
@@ -317,6 +379,7 @@ export function CondominiumExperience({ entries, settings, isAdmin = false, clas
   const handleSelect = React.useCallback((id: string) => {
     setSelectedId(id);
     setMode("site");
+    setHouseView("hero");
     setPanelTab("overview");
     setOrbitToken((token) => token + 1);
   }, []);
@@ -324,6 +387,7 @@ export function CondominiumExperience({ entries, settings, isAdmin = false, clas
   const handleReset = React.useCallback(() => {
     setSelectedId(null);
     setMode("site");
+    setHouseView("hero");
     setResetToken((t) => t + 1);
   }, []);
 
@@ -399,8 +463,9 @@ export function CondominiumExperience({ entries, settings, isAdmin = false, clas
               target={[-13, 2, 7]}
               zoomSpeed={0.8}
               panSpeed={0.7}
+              screenSpacePanning={false}
             />
-            <CameraRig focus={focus} mode={mode} resetToken={resetToken} orbitToken={orbitToken} />
+            <CameraRig focus={focus} mode={mode} resetToken={resetToken} orbitToken={orbitToken} reducedMotion={reducedMotion} />
           </Canvas>
         </CanvasBoundary>
       )}
@@ -428,16 +493,22 @@ export function CondominiumExperience({ entries, settings, isAdmin = false, clas
             <CalendarDays className="h-3.5 w-3.5" aria-hidden />
             Book a visit
           </Link>
-          <button
-            type="button"
-            onClick={() => setTimeOfDay((value) => (value === "day" ? "night" : "day"))}
-            aria-pressed={timeOfDay === "night"}
-            aria-label={timeOfDay === "day" ? "Switch the masterplan to night" : "Switch the masterplan to daylight"}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/60 bg-white/70 px-3 text-[0.72rem] font-medium text-ink-700 backdrop-blur transition hover:bg-white"
-          >
-            {timeOfDay === "day" ? <Moon className="h-3.5 w-3.5" aria-hidden /> : <Sun className="h-3.5 w-3.5" aria-hidden />}
-            <span className="hidden sm:inline">{timeOfDay === "day" ? "Night" : "Day"}</span>
-          </button>
+          <label className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/60 bg-white/70 px-3 text-[0.72rem] font-medium text-ink-700 backdrop-blur transition hover:bg-white">
+            {isNightTime(timeOfDay) ? <Moon className="h-3.5 w-3.5" aria-hidden /> : <Sun className="h-3.5 w-3.5" aria-hidden />}
+            <span className="sr-only">Lighting preset</span>
+            <select
+              value={timeOfDay}
+              onChange={(event) => setTimeOfDay(event.target.value as TimeOfDay)}
+              aria-label="Lighting preset"
+              className="cursor-pointer bg-transparent outline-none"
+            >
+              {TIME_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <Link
             href={isAdmin ? "/admin" : "/login"}
             className="hidden h-9 items-center rounded-full border border-white/60 bg-white/70 px-4 text-[0.78rem] font-medium text-ink-700 backdrop-blur transition hover:bg-white sm:inline-flex"
@@ -604,7 +675,7 @@ export function CondominiumExperience({ entries, settings, isAdmin = false, clas
 
         <div className="flex items-center justify-between gap-4 text-[0.62rem] text-ink-500">
           <p className="max-w-md leading-relaxed">
-            Demonstration data · Prototype 3D · Click a house for a 360° walk-around · the sports park sits west, the lagoon in the centre · drag to orbit, scroll to zoom.
+            Demonstration data · Interactive visualisation · Click a house for a 360° walk-around · the sports park sits west, the lagoon in the centre · drag to orbit, scroll to zoom.
           </p>
           <p className="hidden shrink-0 items-center gap-1.5 sm:flex">
             <Info className="h-3 w-3" aria-hidden />
@@ -716,6 +787,28 @@ export function CondominiumExperience({ entries, settings, isAdmin = false, clas
                       <dd className="mt-1.5 text-sm tabular">{selected.bedrooms}</dd>
                     </div>
                   </dl>
+                  <p className="label-micro mt-4 text-ink-400">Viewpoint</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {HOUSE_VIEW_OPTIONS.map((option) => (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => {
+                          setHouseView(option.id);
+                          setMode("site");
+                        }}
+                        aria-pressed={houseView === option.id}
+                        className={cn(
+                          "rounded-full border px-2.5 py-1 text-[0.66rem] font-medium transition",
+                          houseView === option.id
+                            ? "border-obsidian bg-obsidian text-porcelain"
+                            : "border-ink-900/12 bg-white/70 text-ink-600 hover:border-ink-900/30",
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    ))}
+                  </div>
                   <p className="mt-4 text-[0.82rem] leading-relaxed text-ink-600">{selected.description}</p>
                   <p className="mt-3 label-micro text-ink-400">Typology {selected.typology} · {TYPOLOGY_CATALOGUE[selected.typology].character}</p>
                   <div className="mt-3 flex flex-wrap gap-1.5">

@@ -35,6 +35,14 @@ export interface CloudTheme {
 }
 
 export const CLOUD_PARAMS: Record<TimeOfDay, CloudTheme> = {
+  morning: {
+    coverage: 0.42,
+    opacity: 0.78,
+    litColor: "#fff3df",
+    shadowColor: "#93a7ba",
+    sunTint: "#ffcf9e",
+    windSpeed: 0.8,
+  },
   day: {
     coverage: 0.5,
     opacity: 0.92,
@@ -42,6 +50,22 @@ export const CLOUD_PARAMS: Record<TimeOfDay, CloudTheme> = {
     shadowColor: "#8ea3ba",
     sunTint: "#ffcf9e",
     windSpeed: 1,
+  },
+  golden: {
+    coverage: 0.48,
+    opacity: 0.88,
+    litColor: "#ffe3bd",
+    shadowColor: "#7f8699",
+    sunTint: "#ffb36b",
+    windSpeed: 0.9,
+  },
+  dusk: {
+    coverage: 0.52,
+    opacity: 0.9,
+    litColor: "#f4a982",
+    shadowColor: "#596276",
+    sunTint: "#ff9a63",
+    windSpeed: 0.7,
   },
   night: {
     coverage: 0.5,
@@ -147,7 +171,16 @@ void main() {
 }
 `;
 
-export function Clouds({ time, lowQuality }: { time: TimeOfDay; lowQuality: boolean }) {
+export function Clouds({
+  time,
+  lowQuality,
+  sunPosition = SUN_POSITION,
+}: {
+  time: TimeOfDay;
+  lowQuality: boolean;
+  /** Direction of the visible sun for this lighting preset. */
+  sunPosition?: [number, number, number];
+}) {
   const material = React.useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -160,7 +193,7 @@ export function Clouds({ time, lowQuality }: { time: TimeOfDay; lowQuality: bool
           uTime: { value: 0 },
           uCoverage: { value: 0.5 },
           uOpacity: { value: 0 },
-          uSunDir: { value: new THREE.Vector3(...SUN_POSITION).normalize() },
+          uSunDir: { value: new THREE.Vector3(...sunPosition).normalize() },
           uLitColor: { value: new THREE.Color("#f6f1e6") },
           uShadowColor: { value: new THREE.Color("#8ea3ba") },
           uSunTint: { value: new THREE.Color("#ffcf9e") },
@@ -178,7 +211,8 @@ export function Clouds({ time, lowQuality }: { time: TimeOfDay; lowQuality: bool
     (material.uniforms.uShadowColor!.value as THREE.Color).set(params.shadowColor);
     (material.uniforms.uSunTint!.value as THREE.Color).set(params.sunTint);
     (material.uniforms.uWind!.value as THREE.Vector2).set(0.012 * params.windSpeed, 0.005 * params.windSpeed);
-  }, [material, time]);
+    (material.uniforms.uSunDir!.value as THREE.Vector3).copy(new THREE.Vector3(...sunPosition).normalize());
+  }, [material, time, sunPosition]);
 
   React.useEffect(() => () => material.dispose(), [material]);
 

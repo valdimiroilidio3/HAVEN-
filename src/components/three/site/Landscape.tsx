@@ -67,7 +67,7 @@ export function Trees({
   );
 
   const counts = React.useMemo(() => {
-    const result: Record<TreeKind, number> = { broadleaf: 0, conifer: 0, poplar: 0, olive: 0 };
+    const result: Record<TreeKind, number> = { broadleaf: 0, cork: 0, conifer: 0, poplar: 0, olive: 0 };
     for (const tree of trees) result[tree.kind] += 1;
     return result;
   }, [trees]);
@@ -78,7 +78,7 @@ export function Trees({
     const axis = new THREE.Vector3(0, 1, 0);
     const position = new THREE.Vector3();
     const scale = new THREE.Vector3();
-    const cursor: Record<TreeKind, number> = { broadleaf: 0, conifer: 0, poplar: 0, olive: 0 };
+    const cursor: Record<TreeKind, number> = { broadleaf: 0, cork: 0, conifer: 0, poplar: 0, olive: 0 };
 
     trees.forEach((tree, index) => {
       const build = canopies[tree.kind];
@@ -96,7 +96,11 @@ export function Trees({
         const k = cursor[tree.kind];
         position.set(tree.x, (2.05 + build.lift) * s * trunkScale, tree.z);
         const spread = build.radius * s;
-        scale.set(spread, spread * (tree.kind === "poplar" ? 1.24 : tree.kind === "olive" ? 0.92 : 1), spread);
+        // The scatter assigns each tree a variant (0|1|2); honour it with a
+        // non-uniform crown so two neighbours never show the same silhouette.
+        const variantScale = ([[1, 1, 1], [1.09, 0.93, 0.91], [0.91, 1.07, 1.09]] as const)[tree.variant]!;
+        const kindY = tree.kind === "poplar" ? 1.24 : tree.kind === "olive" || tree.kind === "cork" ? 0.92 : 1;
+        scale.set(spread * variantScale[0], spread * kindY * variantScale[1], spread * variantScale[2]);
         quaternion.setFromAxisAngle(axis, tree.rotation + (index % 5) * 0.7);
         matrix.compose(position, quaternion, scale);
         mesh.setMatrixAt(k, matrix);
