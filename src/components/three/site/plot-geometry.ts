@@ -92,7 +92,10 @@ export function mergePartsByMaterial(parts: Part[]): Partial<Record<PartMaterial
   return merged;
 }
 
-export function buildPlotGeometries(input: PlotPartsInput): {
+export function buildPlotGeometries(
+  input: PlotPartsInput,
+  options?: { excludeCars?: boolean },
+): {
   parts: Part[];
   geometries: Partial<Record<PartMaterial, THREE.BufferGeometry>>;
 } {
@@ -102,10 +105,17 @@ export function buildPlotGeometries(input: PlotPartsInput): {
     input.pool ? `${input.pool.width}x${input.pool.depth}:${input.pool.deck}:${input.pool.x}:${input.pool.z}` : "nopool",
     input.garage ? `${input.garage.width}x${input.garage.depth}:${input.garage.x}:${input.garage.z}:${input.garage.bays}:${input.garage.walled}` : "nocarport",
     input.lowQuality ? "q0" : "q1",
+    options?.excludeCars ? "nocars" : "withcars",
     input.walls.map((wall) => `${wall.x}:${wall.z}:${wall.width}:${wall.depth}:${wall.height}`).join("|"),
   ].join("#");
 
-  const parts = plotParts(input);
+  const allParts = plotParts(input);
+  // `excludeCars` swaps the merged procedural cars for the Blender GLBs in
+  // Plot.tsx. The part data itself is untouched: validation and the CPU
+  // rasteriser still see the full set.
+  const parts = options?.excludeCars
+    ? allParts.filter((part) => !part.id.includes("/car-"))
+    : allParts;
   const cached = cache.get(key);
   if (cached) return { parts, geometries: cached as Partial<Record<PartMaterial, THREE.BufferGeometry>> };
 
