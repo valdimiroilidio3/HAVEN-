@@ -16,6 +16,7 @@
     "blender:spec": "tsx scripts/export-blender-spec.ts",
     "blender:cars": "npm run blender:spec && python3 blender/build_cars.py",
     "blender:render": "npm run blender:spec && python3 blender/build_cars.py -- --render",
+    "blender:textures": "python3 blender/build_textures.py",
     "check": "npm run typecheck && npm run lint && npm run test && npm run audit:3d && npm run smoke && npm run build",
     "smoke": "tsx scripts/smoke.ts",
     "audit:3d": "tsx scripts/scene-audit.ts --strict"

@@ -14,12 +14,15 @@ cena (casas, lotes, piscina, habitantes) continua procedural em TypeScript.
 | `public/models/ferrari-*.glb` | malhas finais (~0,5 MB cada), servidas em `/models/…` |
 | `src/components/three/site/BlenderCars.tsx` | carrega, tinta por parcela e posiciona os GLB |
 | `docs/blender/*.png` | evidência visual (Cycles, frente + traseira de cada modelo) |
+| `blender/build_textures.py` | gera os conjuntos PBR tileable (albedo/normal/roughness) dos materiais do sítio; render still `docs/blender/materials-studio.png` |
+| `public/textures/<material>-*.{jpg,png}` | mapas finais (~20 MB no total), servidos em `/textures/…` e ligados em `materials.ts` |
 
 ## Comandos
 
 ```bash
 npm run blender:cars     # exporta a spec TS e reconstrói os GLB (precisa de bpy ou Blender)
 npm run blender:render   # idem + renders de estúdio em docs/blender/
+npm run blender:textures # regenera os mapas PBR do sítio (precisa de bpy ou Blender)
 ```
 
 Com o Blender instalado em vez de `bpy` via pip:
@@ -61,6 +64,10 @@ Com o Blender instalado em vez de `bpy` via pip:
 - Píxeis WebGL no browser continuam **por verificar** neste ambiente (sem
   GPU); a prova visual é o render Cycles do Blender mais os testes de
   estrutura/medidas dos GLB.
+- As texturas PBR são aproximações procedurais (ruído/voronoi/wave), não
+  scans: médias de albedo calibradas por medição (±5% do alvo), normales
+  derivadas da altura por Sobel. Os PNG de normal/roughness (~0,5–2 MB cada)
+  dominam os ~20 MB do conjunto.
 
 - Os mesmos GLB servem o estacionamento comum do canto SE
   (`CommunalParking.tsx` + `CommunalBlenderCars`): 4 dos 10 lugares
@@ -72,4 +79,4 @@ Com o Blender instalado em vez de `bpy` via pip:
 
 - Casas por tipologia exportadas da mesma spec TS (bevel/PBR reais) —
   exige rever a correspondência de telhados por tipologia antes de trocar.
-- Texturas PBR geradas em Blender (reboco/madeira) para os materiais atuais.
+- ~~Texturas PBR geradas em Blender (reboco/madeira) para os materiais atuais.~~ **Feito**: 8 conjuntos tileable (plaster, timber, stone, concrete, asphalt, gravel, grass, pooltile) gerados proceduralmente, com médias calibradas às cores planas anteriores e tints derivados para as variantes que partilham mapa.
