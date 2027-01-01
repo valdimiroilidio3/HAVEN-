@@ -7,6 +7,7 @@ import { useFrame } from "@react-three/fiber";
 import { getFloorPlan } from "@/lib/domain/floorplans";
 import type { Property } from "@/lib/domain/types";
 import { getMaterials } from "./materials";
+import { PROPERTY_STATUS_LABELS } from "@/lib/domain/constants";
 import { buildHouseGeometry, disposeHouseGeometry, HOUSE_CONFIG, type HouseGeometrySet } from "./house-geometry";
 
 /**
@@ -131,7 +132,7 @@ export function HouseExterior({
       {selected && (
         <Html position={[0, config.groundH + config.upperH + 2.2, 0]} center distanceFactor={30} zIndexRange={[30, 0]} style={{ pointerEvents: "none" }}>
           <div className="whitespace-nowrap rounded-full border border-white/15 bg-obsidian/85 px-3 py-1 text-[11px] font-medium tracking-wide text-porcelain shadow-lg backdrop-blur">
-            {property.code} · {property.typology}
+            {property.code} · {property.typology} · {PROPERTY_STATUS_LABELS[property.status]}
           </div>
         </Html>
       )}

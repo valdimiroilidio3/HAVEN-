@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { asphaltTexture, concreteTexture, grassTexture, gravelTexture, poolTileTexture, stoneTexture, timberTexture } from "./textures";
 
 export interface HavenMaterials {
   stone: THREE.MeshStandardMaterial;
@@ -45,6 +44,9 @@ export interface HavenMaterials {
   /** Car paint variants for the parking bays. */
   carPaint: THREE.MeshStandardMaterial[];
   carGlass: THREE.MeshStandardMaterial;
+  /** Stage 01 wheel hardware (fallback cars): brake disc steel and caliper. */
+  brakeDisc: THREE.MeshStandardMaterial;
+  caliper: THREE.MeshStandardMaterial;
 }
 
 let cached: HavenMaterials | null = null;
@@ -53,27 +55,73 @@ function standard(params: THREE.MeshStandardMaterialParameters): THREE.MeshStand
   return new THREE.MeshStandardMaterial(params);
 }
 
+/**
+ * Tileable PBR sets generated in Blender (`blender/build_textures.py` ->
+ * `public/textures/<name>-{albedo.jpg,normal.png,roughness.png}`). Albedo
+ * averages are calibrated to the flat colours these materials had before, so
+ * `color: #ffffff` keeps the palette; variants that shared one texture carry
+ * a tint derived from their old colour over the measured bake average.
+ * Textures load async (no suspense): materials render flat until they land.
+ */
+interface PbrSet {
+  map: THREE.Texture;
+  normalMap: THREE.Texture;
+  roughnessMap: THREE.Texture;
+}
+
+const pbrCache = new Map<string, PbrSet>();
+
+function pbrSet(name: string, repeat: number): PbrSet {
+  const cachedSet = pbrCache.get(name);
+  if (cachedSet) return cachedSet;
+  const loader = new THREE.TextureLoader();
+  const make = (suffix: string, ext: string, srgb: boolean): THREE.Texture => {
+    const tex =
+      typeof document === "undefined"
+        ? new THREE.Texture()
+        : loader.load(`/textures/${name}-${suffix}.${ext}`);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeat, repeat);
+    tex.anisotropy = 8;
+    if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+  const set: PbrSet = {
+    map: make("albedo", "jpg", true),
+    normalMap: make("normal", "png", false),
+    roughnessMap: make("roughness", "png", false),
+  };
+  pbrCache.set(name, set);
+  return set;
+}
+
+function ns(scale: number): THREE.Vector2 {
+  return new THREE.Vector2(scale, scale);
+}
+
 /** Shared PBR material set — created once, reused by all 13 houses. */
 export function getMaterials(): HavenMaterials {
   if (cached) return cached;
 
-  const stoneMap = stoneTexture();
-  const timberMap = timberTexture();
-  const concreteMap = concreteTexture();
-  const grassMap = grassTexture();
-  const asphaltMap = asphaltTexture();
-  const gravelMap = gravelTexture();
-  for (const map of [stoneMap, timberMap, concreteMap, grassMap, asphaltMap, gravelMap]) {
-    if (map) map.colorSpace = THREE.SRGBColorSpace;
-  }
+  // Repeat values mirror the old canvas textures (finish() in textures.ts).
+  const plasterSet = pbrSet("plaster", 2);
+  const timberSet = pbrSet("timber", 2);
+  const stoneSet = pbrSet("stone", 2);
+  const concreteSet = pbrSet("concrete", 3);
+  const asphaltSet = pbrSet("asphalt", 12);
+  const grassSet = pbrSet("grass", 26);
+  const gravelSet = pbrSet("gravel", 8);
+  const poolTileSet = pbrSet("pooltile", 6);
+  const carpaintSet = pbrSet("carpaint", 6);
 
   cached = {
-    stone: standard({ map: stoneMap, color: new THREE.Color("#cfc7b6"), roughness: 0.94, metalness: 0.02 }),
-    render: standard({ color: new THREE.Color("#e7e3d7"), roughness: 0.88, metalness: 0.0 }),
-    renderWarm: standard({ color: new THREE.Color("#ded8c8"), roughness: 0.9 }),
-    concrete: standard({ map: concreteMap, color: new THREE.Color("#d4cec1"), roughness: 0.85 }),
-    timber: standard({ map: timberMap, color: new THREE.Color("#a98462"), roughness: 0.72 }),
-    timberDark: standard({ color: new THREE.Color("#55402c"), roughness: 0.7 }),
+    stone: standard({ ...stoneSet, color: new THREE.Color("#ffffff"), roughness: 1, metalness: 0.02, normalScale: ns(1) }),
+    render: standard({ ...plasterSet, color: new THREE.Color("#ffffff"), roughness: 1, metalness: 0.0, normalScale: ns(0.5) }),
+    renderWarm: standard({ ...plasterSet, color: new THREE.Color("#eff1f1"), roughness: 1, normalScale: ns(0.5) }),
+    concrete: standard({ ...concreteSet, color: new THREE.Color("#ffffff"), roughness: 1, normalScale: ns(0.7) }),
+    timber: standard({ ...timberSet, color: new THREE.Color("#ffffff"), roughness: 1, normalScale: ns(0.6) }),
+    timberDark: standard({ ...timberSet, color: new THREE.Color("#7b787a"), roughness: 1, normalScale: ns(0.6) }),
     charcoal: standard({ color: new THREE.Color("#23251f"), roughness: 0.55, metalness: 0.28 }),
     metal: standard({ color: new THREE.Color("#2a2c27"), roughness: 0.32, metalness: 0.82 }),
     // Architectural glazing, not a mirror. metalness near 0 keeps the glass
@@ -102,11 +150,11 @@ export function getMaterials(): HavenMaterials {
       opacity: 0.26,
       envMapIntensity: 1,
     }),
-    asphalt: standard({ map: asphaltMap, color: new THREE.Color("#8b8b86"), roughness: 1 }),
-    grass: standard({ map: grassMap, color: new THREE.Color("#8fa073"), roughness: 1 }),
-    lawn: standard({ map: grassMap, color: new THREE.Color("#7f9163"), roughness: 1 }),
-    gravel: standard({ map: gravelMap, color: new THREE.Color("#cec6b2"), roughness: 1 }),
-    deck: standard({ map: timberMap, color: new THREE.Color("#b08a61"), roughness: 0.78 }),
+    asphalt: standard({ ...asphaltSet, color: new THREE.Color("#ffffff"), roughness: 1, normalScale: ns(0.4) }),
+    grass: standard({ ...grassSet, color: new THREE.Color("#ffffff"), roughness: 1, normalScale: ns(0.35) }),
+    lawn: standard({ ...grassSet, color: new THREE.Color("#e7ece1"), roughness: 1, normalScale: ns(0.35) }),
+    gravel: standard({ ...gravelSet, color: new THREE.Color("#ffffff"), roughness: 1, normalScale: ns(1) }),
+    deck: standard({ ...timberSet, color: new THREE.Color("#ffffff"), roughness: 1, normalScale: ns(0.6) }),
     hedge: standard({ color: new THREE.Color("#4d5e3a"), roughness: 0.86, envMapIntensity: 1.05 }),
     trunk: standard({ color: new THREE.Color("#5d4a37"), roughness: 0.95 }),
     // Softer roughness with a touch of environment response so canopies catch
@@ -158,14 +206,15 @@ export function getMaterials(): HavenMaterials {
       toneMapped: false,
     }),
     poolTile: standard({
-      map: poolTileTexture(),
-      color: new THREE.Color("#b6e3e9"),
-      roughness: 0.26,
+      ...poolTileSet,
+      color: new THREE.Color("#ffffff"),
+      roughness: 1,
       metalness: 0.06,
       envMapIntensity: 1.15,
+      normalScale: ns(0.9),
     }),
-    pitch: standard({ map: grassMap, color: new THREE.Color("#5f9a5c"), roughness: 0.94 }),
-    courtClay: standard({ map: concreteMap, color: new THREE.Color("#a85f43"), roughness: 0.88 }),
+    pitch: standard({ ...grassSet, color: new THREE.Color("#adfad1"), roughness: 1, normalScale: ns(0.35) }),
+    courtClay: standard({ ...concreteSet, color: new THREE.Color("#c77458"), roughness: 1, normalScale: ns(0.7) }),
     courtLine: standard({ color: new THREE.Color("#f4f6f3"), roughness: 0.6, emissive: new THREE.Color("#22301f"), emissiveIntensity: 0.05 }),
     fence: standard({
       color: new THREE.Color("#2c3230"),
@@ -184,7 +233,7 @@ export function getMaterials(): HavenMaterials {
       side: THREE.DoubleSide,
       depthWrite: false,
     }),
-    park: standard({ map: grassMap, color: new THREE.Color("#7f9a68"), roughness: 1 }),
+    park: standard({ ...grassSet, color: new THREE.Color("#e7faed"), roughness: 1, normalScale: ns(0.35) }),
     flowers: standard({ color: new THREE.Color("#ffffff"), roughness: 0.85, emissive: new THREE.Color("#3a2233"), emissiveIntensity: 0.12 }),
     poolWater: standard({
       color: new THREE.Color("#3f96a8"),
@@ -197,17 +246,41 @@ export function getMaterials(): HavenMaterials {
     // The three colours the cars are painted in: Ferrari's Rosso Corsa, Grigio
     // Titanio and Blu Tour de France. Three materials, not ten — each extra paint
     // is another draw call on every plot.
-    carPaint: [
-      standard({ color: new THREE.Color("#8f1216"), roughness: 0.22, metalness: 0.45, envMapIntensity: 1.45 }),
-      standard({ color: new THREE.Color("#8d9094"), roughness: 0.24, metalness: 0.52, envMapIntensity: 1.4 }),
-      standard({ color: new THREE.Color("#1d3050"), roughness: 0.24, metalness: 0.48, envMapIntensity: 1.4 }),
-    ],
-    carGlass: standard({
+    // Stage 02: physical paint — clearcoat over a metallic-flake base. The
+    // roughness map carries the absolute base roughness (0.30-0.38, matching
+    // the GLB export), so `roughness: 1` here is the multiplier, not the look.
+    carPaint: ["#8f1216", "#8d9094", "#1d3050"].map(
+      (hex) =>
+        new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color(hex),
+          metalness: 0.25,
+          roughness: 1.0,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 1.4,
+          map: carpaintSet.map,
+          roughnessMap: carpaintSet.roughnessMap,
+          normalMap: carpaintSet.normalMap,
+          normalScale: ns(0.5),
+        }),
+    ),
+    carGlass: new THREE.MeshPhysicalMaterial({
       color: new THREE.Color("#0e1418"),
-      roughness: 0.06,
+      roughness: 0.04,
       metalness: 0.72,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.5,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.9,
+    }),
+    brakeDisc: standard({ color: new THREE.Color("#9aa0a4"), roughness: 0.38, metalness: 0.9 }),
+    caliper: new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color("#a81f1f"),
+      roughness: 0.42,
+      metalness: 0.2,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.25,
     }),
   };
   return cached;
@@ -238,12 +311,13 @@ let cachedInterior: InteriorMaterials | null = null;
 
 export function getInteriorMaterials(): InteriorMaterials {
   if (cachedInterior) return cachedInterior;
-  const timberMap = timberTexture();
+  const plasterSet = pbrSet("plaster", 2);
+  const timberSet = pbrSet("timber", 2);
   cachedInterior = {
-    wall: standard({ color: new THREE.Color("#efebe1"), roughness: 0.95 }),
-    wallWarm: standard({ color: new THREE.Color("#e6dfd2"), roughness: 0.95 }),
-    oak: standard({ map: timberMap, color: new THREE.Color("#c39a6f"), roughness: 0.72 }),
-    walnut: standard({ color: new THREE.Color("#5b4433"), roughness: 0.7 }),
+    wall: standard({ ...plasterSet, color: new THREE.Color("#ffffff"), roughness: 1, normalScale: ns(0.5) }),
+    wallWarm: standard({ ...plasterSet, color: new THREE.Color("#f7f8fd"), roughness: 1, normalScale: ns(0.5) }),
+    oak: standard({ ...timberSet, color: new THREE.Color("#ffffff"), roughness: 1, normalScale: ns(0.6) }),
+    walnut: standard({ ...timberSet, color: new THREE.Color("#84808d"), roughness: 1, normalScale: ns(0.6) }),
     marble: standard({ color: new THREE.Color("#e8e3d8"), roughness: 0.28, metalness: 0.05 }),
     porcelain: standard({ color: new THREE.Color("#f4f2ec"), roughness: 0.35 }),
     tile: standard({ color: new THREE.Color("#d9d4c8"), roughness: 0.55 }),

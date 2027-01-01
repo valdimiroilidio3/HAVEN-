@@ -285,7 +285,7 @@ export function SceneEditor({
           </p>
         </div>
         <div className="relative aspect-[4/3] w-full sm:aspect-[16/10]">
-          <Canvas shadows dpr={[1, 1.6]} camera={view === "plan" ? { position: [0, 168, 0.1], fov: 34 } : { position: [96, 74, 128], fov: 38 }}>
+          <Canvas shadows="soft" dpr={[1, 1.6]} camera={view === "plan" ? { position: [0, 168, 0.1], fov: 34 } : { position: [96, 74, 128], fov: 38 }}>
             <color attach="background" args={["#e9e6dd"]} />
             <fog attach="fog" args={["#e9e6dd", 120, 260]} />
             <hemisphereLight args={["#f4efe2", "#8d8d7a", 0.85]} />
@@ -293,12 +293,14 @@ export function SceneEditor({
               position={[-42, 58, 36]}
               intensity={1.55}
               castShadow
-              shadow-mapSize-width={1024}
-              shadow-mapSize-height={1024}
+              shadow-mapSize-width={2048}
+              shadow-mapSize-height={2048}
               shadow-camera-left={-70}
               shadow-camera-right={70}
               shadow-camera-top={70}
               shadow-camera-bottom={-70}
+              shadow-bias={-0.0002}
+              shadow-normalBias={0.06}
             />
             <EditorScene
               properties={properties}

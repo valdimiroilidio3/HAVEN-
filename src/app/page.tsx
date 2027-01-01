@@ -26,9 +26,13 @@ export default async function HomePage() {
   const [entries, settings, session] = await Promise.all([getPublishedScene(db), getSettings(db), getSession()]);
   const properties = entries.map((entry) => entry.property);
   const propertyOptions = properties.map((p) => ({ id: p.id, code: p.code, title: p.title, typology: p.typology }));
+  // Counts are the approved composition (3·3·4·3=13). Two homes are withheld
+  // from this demonstration inventory, so the published cards below number 11;
+  // the note under the grid says so instead of letting the numbers disagree.
   const typologyCounts = TYPOLOGIES.map((typology) => ({
     typology,
-    count: properties.filter((p) => p.typology === typology).length,
+    count: TYPOLOGY_CATALOGUE[typology].homes,
+    published: properties.filter((p) => p.typology === typology).length,
   }));
 
   return (
@@ -57,14 +61,18 @@ export default async function HomePage() {
               prototype — a generated interior. Every figure shown is demonstration data awaiting architectural validation.
             </p>
             <div className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-ink-900/10 bg-ink-900/10 sm:grid-cols-4">
-              {typologyCounts.map(({ typology, count }) => (
+              {typologyCounts.map(({ typology, count, published }) => (
                 <div key={typology} className="bg-[#fbfbf8] p-5">
                   <p className="font-display text-4xl leading-none tracking-tightest">{count}</p>
                   <p className="mt-2 label-micro text-ink-400">{typology} houses</p>
-                  <p className="mt-1 text-[0.7rem] text-ink-500">{TYPOLOGY_CATALOGUE[typology].short}</p>
+                  <p className="mt-1 text-[0.7rem] text-ink-500">{TYPOLOGY_CATALOGUE[typology].short} · {published} published here</p>
                 </div>
               ))}
             </div>
+            <p className="mt-3 max-w-xl text-[0.68rem] leading-relaxed text-ink-400">
+              Composition counts above (13 homes). In this demonstration inventory {properties.length} are published — H05 (T2)
+              and H13 (T4) are withheld and do not appear in the availability table below.
+            </p>
           </div>
 
           <div className="relative">

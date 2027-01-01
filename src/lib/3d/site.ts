@@ -1,6 +1,7 @@
 import { getFloorPlan } from "@/lib/domain/floorplans";
 import type { Typology } from "@/lib/domain/types";
 import { SITE_BOUNDS } from "@/lib/domain/validation";
+import type { CarModel } from "./car";
 
 /**
  * Condominium masterplan (metres). Shared by the exterior scene, the
@@ -268,7 +269,7 @@ export function mulberry32(seed: number): () => number {
 
 /** Tree silhouette families. Kept explicit so the renderer can build four
  *  merged canopies and vary colour per instance. */
-export const TREE_KINDS = ["broadleaf", "conifer", "poplar", "olive"] as const;
+export const TREE_KINDS = ["broadleaf", "cork", "conifer", "poplar", "olive"] as const;
 export type TreeKind = (typeof TREE_KINDS)[number];
 
 export interface TreeInstance {
@@ -287,22 +288,22 @@ export interface TreeInstance {
 export const PLANTING_BEDS: Array<Rect & { mix: TreeKind[] }> = [
   // West meadow between the sports park and the circuit, north of the park
   // house (which owns the stretch between the service road and the south row).
-  { minX: -62.5, maxX: -41.5, minZ: -58, maxZ: 7, mix: ["olive", "olive", "conifer", "broadleaf"] },
-  { minX: -62.5, maxX: -41.5, minZ: 52, maxZ: 64, mix: ["olive", "broadleaf"] },
+  { minX: -62.5, maxX: -41.5, minZ: -58, maxZ: 7, mix: ["olive", "olive", "conifer", "cork"] },
+  { minX: -62.5, maxX: -41.5, minZ: 52, maxZ: 64, mix: ["olive", "cork"] },
   // Inside the circuit, north of the lagoon.
-  { minX: -31, maxX: 31, minZ: -26, maxZ: -18.5, mix: ["broadleaf", "poplar", "olive"] },
+  { minX: -31, maxX: 31, minZ: -26, maxZ: -18.5, mix: ["cork", "poplar", "olive"] },
   // Inside the circuit, south of the lagoon.
   { minX: -31, maxX: 31, minZ: 20, maxZ: 36, mix: ["broadleaf", "olive", "poplar"] },
   // Inside the circuit, flanking the lagoon.
-  { minX: -32.5, maxX: -23, minZ: -10, maxZ: 18, mix: ["olive", "broadleaf"] },
-  { minX: 23, maxX: 32.5, minZ: -10, maxZ: 18, mix: ["olive", "broadleaf"] },
+  { minX: -32.5, maxX: -23, minZ: -10, maxZ: 18, mix: ["olive", "cork"] },
+  { minX: 23, maxX: 32.5, minZ: -10, maxZ: 18, mix: ["olive", "cork"] },
   // Boulevard verges.
   { minX: -9.5, maxX: -5.5, minZ: 46, maxZ: 76, mix: ["poplar", "poplar", "broadleaf"] },
   { minX: 5.5, maxX: 9.5, minZ: 46, maxZ: 76, mix: ["poplar", "poplar", "broadleaf"] },
   // Corner groves outside the housing rows.
-  { minX: 42, maxX: 70, minZ: -62, maxZ: -38, mix: ["broadleaf", "conifer", "olive"] },
-  { minX: 44, maxX: 70, minZ: 44, maxZ: 76, mix: ["broadleaf", "poplar", "olive"] },
-  { minX: -98, maxX: -66, minZ: 66, maxZ: 76, mix: ["olive", "broadleaf"] },
+  { minX: 42, maxX: 70, minZ: -62, maxZ: -38, mix: ["cork", "conifer", "olive"] },
+  { minX: 44, maxX: 70, minZ: 44, maxZ: 76, mix: ["cork", "poplar", "olive"] },
+  { minX: -98, maxX: -66, minZ: 66, maxZ: 76, mix: ["olive", "cork"] },
   // Parking apron planting west of the sports clubhouse.
   { minX: -98, maxX: -94, minZ: -58, maxZ: 60, mix: ["conifer", "poplar"] },
 ];
@@ -380,7 +381,7 @@ export function scatterTrees({ houses, count = 96, seed = 20261021, region, keep
   const rand = mulberry32(seed);
   const houseBoxes = houses.map((h) => houseBounds(h.position, h.typology, h.rotationY, HOUSE_CLEARANCE));
   const beds = region
-    ? [{ ...region, mix: ["broadleaf", "olive", "poplar", "conifer"] as TreeKind[] }]
+    ? [{ ...region, mix: ["broadleaf", "cork", "olive", "poplar", "conifer"] as TreeKind[] }]
     : plantingBeds(exclude);
   const trees: TreeInstance[] = [];
   let attempts = 0;
@@ -531,6 +532,77 @@ export function lampPositions(exclude: Rect[] = []): Vec2[] {
   }
   return exclude.length ? positions.filter((lamp) => !exclude.some((rect) => pointInRect(lamp.x, lamp.z, rect))) : positions;
 }
+
+/* ── Communal parking (south-east corner) ─────────────────────────────── */
+
+/**
+ * Visitor/communal parking court in the south-east grove, reached from the
+ * ring's south carriageway by a short access strip east of H12 — the same
+ * move every plot driveway already makes across the ring footpath.
+ *
+ * The pad was verified clear of all 13 plot footprints, every carriageway
+ * and every footpath polyline before being fixed here; `tests/parking.test.ts`
+ * re-checks those invariants so the court can never silently drift onto a
+ * plot or a road. Planting exclusion reuses the plot mechanism: the grove
+ * bed is subtracted by `parkingExclusions()` wherever plots are excluded.
+ */
+export const PARKING = {
+  /** Asphalt court, 15.5 × 14 m. West edge clears H12's plot rect (maxX 42.1). */
+  pad: { minX: 42.5, maxX: 58, minZ: 60, maxZ: 74 } as Rect,
+  /** Entry strip from the ring carriageway (z = 44) to the pad's north edge. */
+  access: { minX: 43, maxX: 46.5, minZ: 43.9, maxZ: 60 } as Rect,
+  bayWidth: 2.5,
+  bayDepth: 5,
+} as const;
+
+export interface ParkingBay {
+  /** Bay centre in site coordinates. */
+  x: number;
+  z: number;
+  /** 0 = nose south (south row), 180 = nose north (north row). */
+  rotationY: number;
+  row: "north" | "south";
+}
+
+/**
+ * Ten marked bays: a north row of four (east of the entry lane) and a south
+ * row of six, served by the central aisle (z 65–69) the access strip feeds.
+ */
+export function parkingBays(): ParkingBay[] {
+  const { bayWidth, bayDepth, pad } = PARKING;
+  const bays: ParkingBay[] = [];
+  const northZ = pad.minZ + bayDepth / 2;
+  for (let x = 46.5 + bayWidth / 2; x <= 56.5; x += bayWidth) {
+    bays.push({ x, z: northZ, rotationY: 180, row: "north" });
+  }
+  const southZ = pad.maxZ - bayDepth / 2;
+  for (let x = pad.minX + bayWidth / 2; x <= pad.maxX - bayWidth / 2 + 0.01; x += bayWidth) {
+    bays.push({ x, z: southZ, rotationY: 0, row: "south" });
+  }
+  return bays;
+}
+
+/** Rects vegetation and street lighting must keep out of — pad plus access. */
+export function parkingExclusions(margin = 0.6): Rect[] {
+  const grow = (rect: Rect): Rect => ({
+    minX: rect.minX - margin,
+    maxX: rect.maxX + margin,
+    minZ: rect.minZ - margin,
+    maxZ: rect.maxZ + margin,
+  });
+  return [grow(PARKING.pad), grow(PARKING.access)];
+}
+
+/**
+ * Deterministically occupied bays (index into `parkingBays()`), with the
+ * same model/paint rotation the plot cars use.
+ */
+export const PARKING_CARS: Array<{ bay: number; model: CarModel; paintIndex: number }> = [
+  { bay: 1, model: "12cilindri", paintIndex: 2 },
+  { bay: 3, model: "roma", paintIndex: 1 },
+  { bay: 4, model: "roma", paintIndex: 0 },
+  { bay: 7, model: "purosangue", paintIndex: 1 },
+];
 
 /* ── Sports park (west) ───────────────────────────────────────────────── */
 

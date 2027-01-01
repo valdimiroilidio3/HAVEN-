@@ -42,7 +42,7 @@ function Cylinder({
   rotation?: [number, number, number];
 }) {
   return (
-    <mesh position={position} rotation={rotation} material={material} castShadow>
+    <mesh position={position} rotation={rotation} material={material} castShadow receiveShadow>
       <cylinderGeometry args={args} />
     </mesh>
   );

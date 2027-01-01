@@ -407,9 +407,13 @@ describe("plot geometry — parts are placed by rule, not by eye", () => {
 
   it("keeps the heaviest plot inside its triangle budget", () => {
     // Three real cars per double-bay plot is the expensive case. 6,000 triangles
-    // for a fully fitted plot (two cars, pool, deck, planting) is the ceiling;
+    // for a fully fitted plot (two cars, pool, deck, planting) was the ceiling;
     // the previous props sat at 15.5k for the whole site, the current ones at
     // ~50k, which is still an order of magnitude below the terrain.
+    // Stage 01 raised the ceiling to 8,000: the fallback wheels gained real
+    // brake discs, calipers, rim lips and centre caps (~+1.7k estimator
+    // triangles on the heaviest plot). This budgets the *merged fallback*
+    // path only; the primary GLB cars are not built here.
     const report = validateScene({
       entries: SEED_UNITS.map((unit) => ({
         property: { code: unit.code, typology: unit.typology },
@@ -417,7 +421,7 @@ describe("plot geometry — parts are placed by rule, not by eye", () => {
         rotationY: unit.position.rotationY,
       })),
     });
-    expect(report.checked.worstPlotTriangles).toBeLessThan(6000);
+    expect(report.checked.worstPlotTriangles).toBeLessThan(8000);
     expect(report.checked.worstPlotTriangles).toBeGreaterThan(2000);
   });
 
@@ -426,6 +430,8 @@ describe("plot geometry — parts are placed by rule, not by eye", () => {
     expect(parts.length).toBeGreaterThan(20);
     // Walls, carport, two cars, pool, deck, furniture, hedge and three foliage
     // variants: thirteen materials is the ceiling, merged into one mesh each.
-    expect(materials.size).toBeLessThanOrEqual(14);
+    // Stage 01 adds brakeDisc + caliper for the fallback wheel hardware:
+    // sixteen merged materials (draw calls) per plot on that path only.
+    expect(materials.size).toBeLessThanOrEqual(16);
   });
 });

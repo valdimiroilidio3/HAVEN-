@@ -16,3 +16,6 @@ tsconfig.tsbuildinfo
 .vitest
 public/uploads
 scripts/.cache
+
+# Python/Blender build cache
+__pycache__/

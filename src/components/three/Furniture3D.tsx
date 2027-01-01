@@ -311,6 +311,7 @@ function Plant({ scale = 1 }: { scale?: number }) {
             material={m.plant}
             scale={[0.3, 0.18, 0.3]}
             castShadow
+            receiveShadow
           >
             <icosahedronGeometry args={[1, 1]} />
           </mesh>
@@ -345,7 +346,7 @@ function FloorLamp() {
     <group>
       <Cylinder args={[0.16, 0.18, 0.03, 16]} position={[0, 0.015, 0]} material={m.charcoal} />
       <Cylinder args={[0.012, 0.012, 1.5, 8]} position={[0, 0.75, 0]} material={m.steel} />
-      <mesh position={[0, 1.56, 0]} material={m.linen} castShadow>
+      <mesh position={[0, 1.56, 0]} material={m.linen} castShadow receiveShadow>
         <cylinderGeometry args={[0.16, 0.2, 0.26, 16, 1, true]} />
       </mesh>
       <pointLight position={[0, 1.5, 0]} intensity={2.2} distance={4} color="#ffd9a0" />
@@ -365,7 +366,7 @@ function Nightstand() {
       <Box size={[0.44, 0.46, 0.4]} position={[0, 0.23, 0]} material={m.oak} />
       <Box size={[0.36, 0.01, 0.01]} position={[0, 0.28, 0.21]} material={m.walnut} castShadow={false} />
       <Cylinder args={[0.07, 0.09, 0.16, 12]} position={[0, 0.56, 0]} material={m.ceramic} />
-      <mesh position={[0, 0.7, 0]} material={m.linen}>
+      <mesh position={[0, 0.7, 0]} material={m.linen} castShadow receiveShadow>
         <cylinderGeometry args={[0.01, 0.09, 0.12, 12, 1, true]} />
       </mesh>
     </group>

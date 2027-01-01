@@ -39,6 +39,10 @@ export type PartMaterial =
   | "carPaint1"
   | "carPaint2"
   | "carGlass"
+  /* Stage 01 wheel hardware: drilled-steel brake disc and painted caliper,
+     used by the procedural car fallback (and named identically in the GLBs). */
+  | "brakeDisc"
+  | "caliper"
   /* Lagoon-specific surfaces; the plot resolver never emits these. */
   | "reed"
   | "lily"

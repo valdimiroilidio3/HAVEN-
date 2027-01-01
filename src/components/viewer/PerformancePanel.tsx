@@ -4,6 +4,7 @@ import * as React from "react";
 import { Activity, X } from "lucide-react";
 import { useSceneTelemetry } from "@/components/three/telemetry";
 import { cn } from "@/lib/utils";
+import type { TimeOfDay } from "@/components/three/site/environment";
 
 /**
  * Performance HUD for the masterplan.
@@ -18,7 +19,7 @@ export interface PerformancePanelProps {
   open: boolean;
   onClose: () => void;
   lowQuality: boolean;
-  timeOfDay: "day" | "night";
+  timeOfDay: TimeOfDay;
 }
 
 const HISTORY = 48;

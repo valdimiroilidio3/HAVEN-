@@ -296,7 +296,7 @@ export function Residents({ count = RESIDENTS.defaultCount }: { count?: number }
             }}
             args={[geometry, assets.materials[PART_COLOUR[part]], capacity]}
             castShadow
-            receiveShadow={false}
+            receiveShadow
             onClick={part === "chest" ? onPick : undefined}
           />
         );

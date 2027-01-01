@@ -4,12 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, Armchair, Bath, BedDouble, CookingPot, Maximize2, Moon, Refrigerator, RotateCw, Sofa, Square, Sun, Trees, Utensils, Waves } from "lucide-react";
+import { ArrowLeft, Armchair, Bath, BedDouble, CookingPot, Maximize2, Refrigerator, RotateCw, Sofa, Square, Trees, Utensils, Waves } from "lucide-react";
 import type { Property } from "@/lib/domain/types";
 import { getFloorPlan } from "@/lib/domain/floorplans";
 import { poolFor } from "@/lib/3d/site";
 import { cn } from "@/lib/utils";
 import { InteriorScene } from "@/components/three/InteriorScene";
+import { TIME_PRESETS, type TimeOfDay } from "@/components/three/site/environment";
 
 class InteriorBoundary extends React.Component<{ children: React.ReactNode; onFail: () => void }, { failed: boolean }> {
   constructor(props: { children: React.ReactNode; onFail: () => void }) {
@@ -55,9 +56,9 @@ const ROOM_ICONS: Record<string, React.ComponentType<{ className?: string }>> = 
 export interface InteriorExperienceProps {
   property: Property;
   isAdmin?: boolean;
-  /** Inherit the day/night choice made on the masterplan. */
-  timeOfDay?: "day" | "night";
-  onTimeOfDayChange?: (value: "day" | "night") => void;
+  /** Inherit the lighting preset chosen on the masterplan. */
+  timeOfDay?: TimeOfDay;
+  onTimeOfDayChange?: (value: TimeOfDay) => void;
   onClose: () => void;
 }
 
@@ -75,7 +76,7 @@ export function InteriorExperience({
   const [showFurniture, setShowFurniture] = React.useState(true);
   const [showAppliances, setShowAppliances] = React.useState(true);
   const [spin, setSpin] = React.useState(false);
-  const [timeOfDay, setTimeOfDay] = React.useState<"day" | "night">(initialTimeOfDay);
+  const [timeOfDay, setTimeOfDay] = React.useState<TimeOfDay>(initialTimeOfDay);
   const [ready, setReady] = React.useState(false);
   const [failed, setFailed] = React.useState(false);
   const [quality, setQuality] = React.useState<"low" | "high">("high");
@@ -99,7 +100,7 @@ export function InteriorExperience({
       {!failed && (
         <InteriorBoundary onFail={() => setFailed(true)}>
           <Canvas
-            shadows
+            shadows="soft"
             dpr={quality === "low" ? [1, 1.25] : [1, 1.8]}
             camera={{ fov: 42, near: 0.1, far: 400, position: [plan.widthM * 0.9, plan.widthM + 8, plan.depthM + 6] }}
             gl={{ antialias: true, powerPreference: "high-performance" }}
@@ -186,20 +187,25 @@ export function InteriorExperience({
           >
             <RotateCw className={cn("h-3.5 w-3.5", spin && "animate-spin [animation-duration:3s]")} aria-hidden /> 360°
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              const next = timeOfDay === "day" ? "night" : "day";
-              setTimeOfDay(next);
-              onTimeOfDayChange?.(next);
-            }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/60 bg-white/85 px-3 text-[0.7rem] font-medium text-ink-600 shadow-sm backdrop-blur transition hover:bg-white"
-            aria-pressed={timeOfDay === "night"}
-            aria-label={timeOfDay === "day" ? "Switch to night lighting" : "Switch to daylight"}
-          >
-            {timeOfDay === "day" ? <Moon className="h-3.5 w-3.5" aria-hidden /> : <Sun className="h-3.5 w-3.5" aria-hidden />}
-            {timeOfDay === "day" ? "Night" : "Day"}
-          </button>
+          <label className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/60 bg-white/85 px-3 text-[0.7rem] font-medium text-ink-600 shadow-sm backdrop-blur transition hover:bg-white">
+            <span className="sr-only">Lighting preset</span>
+            <select
+              value={timeOfDay}
+              onChange={(event) => {
+                const next = event.target.value as TimeOfDay;
+                setTimeOfDay(next);
+                onTimeOfDayChange?.(next);
+              }}
+              aria-label="Interior lighting preset"
+              className="cursor-pointer bg-transparent outline-none"
+            >
+              {TIME_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             type="button"
             onClick={() => setShowFurniture((v) => !v)}

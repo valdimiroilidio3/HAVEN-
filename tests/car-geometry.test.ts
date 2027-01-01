@@ -135,6 +135,33 @@ describe("parked cars", () => {
     }
     // Four wheels, each with a tyre.
     expect(ids.filter((id) => id.endsWith("/tyre"))).toHaveLength(4);
+    // Stage 01 wheel hardware on every wheel: brake disc, caliper, rim lip
+    // ring and centre cap behind/around the spokes — no flat disc pretending
+    // to be a complete wheel.
+    for (const suffix of ["/brake", "/caliper", "/rim-lip", "/centre-cap"]) {
+      expect(ids.filter((id) => id.endsWith(suffix)), suffix).toHaveLength(4);
+    }
+    // Five spokes per wheel.
+    expect(ids.filter((id) => /\/spoke-\d$/.test(id))).toHaveLength(20);
+    // Stage 02 fallback alloy read: spokes, hub and rim lip are the light
+    // brake-disc steel, not the dark generic metal (exhausts keep "metal").
+    const bySuffix = (suffix: string) => parts.find((p) => p.id.endsWith(suffix))!;
+    expect(bySuffix("/spoke-0").material).toBe("brakeDisc");
+    expect(bySuffix("/hub").material).toBe("brakeDisc");
+    expect(bySuffix("/rim-lip").material).toBe("brakeDisc");
+    // Small geometry: handles (one per side on the coupés, two on the
+    // Purosangue), parked wipers, mirror glass, sill treatment, diffuser
+    // fins and dark exhaust bores.
+    expect(ids.filter((id) => id.includes("/handle-"))).toHaveLength(style === "purosangue" ? 4 : 2);
+    expect(ids.filter((id) => id.includes("/wiper-"))).toHaveLength(2);
+    expect(ids.filter((id) => id.includes("/mirror-glass-"))).toHaveLength(2);
+    expect(ids.filter((id) => id.includes("/diffuser-fin-"))).toHaveLength(4);
+    expect(ids.filter((id) => id.includes("/exhaust-inner-"))).toHaveLength(carSpec(style).exhausts);
+    if (style === "purosangue") {
+      expect(ids.filter((id) => id.includes("/sill-cladding-"))).toHaveLength(2);
+    } else {
+      expect(ids.filter((id) => id.includes("/sill-"))).toHaveLength(2);
+    }
     // Every car has a splitter, a daytime strip at each end and a plate. The
     // main front graphic differs by model: grille for the Roma, visor for the
     // 12Cilindri, intake for the Purosangue.
@@ -246,9 +273,11 @@ describe("parked cars", () => {
     }
   });
 
-  it("keeps the alloy recessed inside the tyre", () => {
-    // Ordering on the X axis, outside-in: tyre sidewall → alloy face → spokes →
-    // hub. Anything proud of the tyre becomes a fin on the flank.
+  it("keeps the wheel hardware recessed inside the tyre", () => {
+    // Ordering on the X axis, outside-in: tyre sidewall → rim lip / spokes /
+    // hub / centre cap, with the brake disc and caliper deeper still, behind
+    // the spokes. Anything proud of the tyre becomes a fin on the flank, and
+    // a disc proud of the spokes would hide them.
     for (const style of STYLES) {
       const parts = car(style);
       const outer = (suffix: string) => {
@@ -257,9 +286,11 @@ describe("parked cars", () => {
         return Math.max(Math.abs(box.minX), Math.abs(box.maxX));
       };
       const tyre = outer("/tyre");
-      expect(outer("/alloy"), `${style} alloy`).toBeLessThan(tyre);
-      expect(outer("/spoke-0"), `${style} spoke`).toBeLessThan(tyre);
-      expect(outer("/hub"), `${style} hub`).toBeLessThan(tyre);
+      for (const suffix of ["/rim-lip", "/spoke-0", "/hub", "/centre-cap", "/brake", "/caliper"]) {
+        expect(outer(suffix), `${style} ${suffix}`).toBeLessThan(tyre);
+      }
+      expect(outer("/brake"), `${style} brake behind spokes`).toBeLessThan(outer("/spoke-0"));
+      expect(outer("/caliper"), `${style} caliper behind spokes`).toBeLessThan(outer("/spoke-0"));
     }
   });
 

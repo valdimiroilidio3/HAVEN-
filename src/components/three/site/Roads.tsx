@@ -89,7 +89,7 @@ export function Roads() {
       </mesh>
       {/* centre line + kerb markings on the boulevard */}
       {Array.from({ length: 14 }).map((_, index) => (
-        <mesh key={index} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.048, 46 + index * 2.4]} material={m.courtLine}>
+        <mesh key={index} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.048, 46 + index * 2.4]} material={m.courtLine} receiveShadow>
           <planeGeometry args={[0.16, 1.1]} />
         </mesh>
       ))}

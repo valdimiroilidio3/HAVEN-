@@ -67,6 +67,19 @@ function broadleaf(): CanopyBuild {
   return { geometry, trunk: 1, lift: 0.28, radius: 1.55 };
 }
 
+/** Cork oak: a broad, flattened umbrella crown — wider than it is tall,
+ *  like the montado trees the condominium is named after. */
+function cork(): CanopyBuild {
+  const geometry = mergeLobes([
+    { geometry: sphere(1), position: [0, 0.32, 0], scale: [1.85, 0.95, 1.8] },
+    { geometry: sphere(0), position: [1.25, 0.02, 0.3], scale: [1.0, 0.62, 0.95] },
+    { geometry: sphere(0), position: [-1.15, 0.1, -0.45], scale: [1.05, 0.66, 1.0] },
+    { geometry: sphere(0), position: [0.25, 0.78, -0.55], scale: [0.95, 0.55, 0.9] },
+    { geometry: sphere(0), position: [-0.35, -0.28, 0.75], scale: [0.85, 0.5, 0.8] },
+  ]);
+  return { geometry, trunk: 1.08, lift: 0.38, radius: 1.95 };
+}
+
 /** Conifer: three stacked skirts tapering to a point. */
 function conifer(): CanopyBuild {
   const geometry = mergeLobes([
@@ -102,6 +115,7 @@ function olive(): CanopyBuild {
 export function buildCanopies(): Record<TreeKind, CanopyBuild> {
   return {
     broadleaf: broadleaf(),
+    cork: cork(),
     conifer: conifer(),
     poplar: poplar(),
     olive: olive(),
@@ -115,6 +129,7 @@ export function buildCanopies(): Record<TreeKind, CanopyBuild> {
 export function canopyTint(kind: TreeKind, seed: number, night = false): THREE.Color {
   const palettes: Record<TreeKind, string[]> = {
     broadleaf: ["#5c7a3e", "#6b8a45", "#4f6b36", "#76924c"],
+    cork: ["#4c663c", "#576f40", "#435c36", "#627a48"],
     conifer: ["#33502f", "#3c5b34", "#2c472b", "#48653a"],
     poplar: ["#6f8b47", "#7d9a4f", "#63803e", "#88a257"],
     olive: ["#7f8b64", "#8b9670", "#75815b", "#96a17c"],

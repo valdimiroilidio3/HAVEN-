@@ -11,6 +11,7 @@ import {
   footprintExtents,
   garagePlan,
   lampPositions,
+  parkingExclusions,
   plotFootprint,
   plotRearDepth,
   plotWallsFor,
@@ -770,14 +771,17 @@ export function validateScene({
     // footprints. Without it the validator would report plants that the scene
     // never places — and, worse, would pass a scene that did place them.
     const plotRects = plots.map((plot) => plot.footprint);
+    // Same exclusion list the renderer uses: plots plus the communal
+    // parking court, so the audit never places vegetation the scene omits.
+    const scatterExclude = [...plotRects, ...parkingExclusions()];
     const trees = scatterTrees({
       houses: houses_for_scatter,
       count: lowQuality ? 54 : 96,
       keepOut: [...keepOut, ...sportsKeepOut()],
-      exclude: plotRects,
+      exclude: scatterExclude,
     });
-    const flowers = scatterFlowers(4242, plotRects);
-    const shrubs = scatterShrubs(houses_for_scatter, 913, plotRects);
+    const flowers = scatterFlowers(4242, scatterExclude);
+    const shrubs = scatterShrubs(houses_for_scatter, 913, scatterExclude);
     treeCount = trees.length;
     flowerCount = flowers.length;
 

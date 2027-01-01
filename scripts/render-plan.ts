@@ -2,6 +2,7 @@
  * Offline top-down renderer for the masterplan.
  *
  * Draws exactly what the scene places (roads, plots, houses, pools, carports,
+ * the communal parking court,
  * courts, lagoon, planting beds, trees) into a PNG, so the layout can be
  * reviewed — and regressions spotted — without a browser.
  *
@@ -18,7 +19,8 @@ import { getFloorPlan } from "../src/lib/domain/floorplans";
 import {
   COURTS,
   CLUBHOUSE,
-  PLANTING_BEDS,
+  PARKING,
+  PARKING_CARS,
   PLOT,
   SITE,
   courtBounds,
@@ -30,11 +32,15 @@ import {
   poolFor,
   scatterFlowers,
   scatterShrubs,
+  parkingBays,
+  parkingExclusions,
+  plantingBeds,
   plotFootprints,
   scatterTrees,
   sportsKeepOut,
 } from "../src/lib/3d/site";
 import { lagoonLayout } from "../src/lib/3d/lagoon";
+import { carSpec } from "../src/lib/3d/car";
 import { footpaths } from "../src/lib/3d/circulation";
 import { partBounds } from "../src/lib/3d/parts";
 
@@ -178,8 +184,8 @@ for (const path of network) {
   stroke(path.points, path.width, 206, 194, 168);
 }
 
-// planting beds
-for (const bed of PLANTING_BEDS) rect(bed.minX, bed.minZ, bed.maxX, bed.maxZ, 172, 190, 158);
+// planting beds (carved around the communal parking court, like the scene)
+for (const bed of plantingBeds(parkingExclusions())) rect(bed.minX, bed.minZ, bed.maxX, bed.maxZ, 172, 190, 158);
 
 // plots
 for (const unit of SEED_UNITS) {
@@ -199,6 +205,21 @@ for (const unit of SEED_UNITS) {
   }
 }
 
+// communal parking court (SE corner): asphalt, marked bays, parked cars
+rect(PARKING.access.minX, PARKING.access.minZ, PARKING.access.maxX, PARKING.access.maxZ, 112, 112, 108);
+rect(PARKING.pad.minX, PARKING.pad.minZ, PARKING.pad.maxX, PARKING.pad.maxZ, 112, 112, 108);
+const parkingBayList = parkingBays();
+for (const bay of parkingBayList) {
+  rect(bay.x - PARKING.bayWidth / 2, bay.z - PARKING.bayDepth / 2, bay.x + PARKING.bayWidth / 2, bay.z + PARKING.bayDepth / 2, 130, 130, 124);
+}
+for (const car of PARKING_CARS) {
+  const bay = parkingBayList[car.bay]!;
+  const spec = carSpec(car.model);
+  const fit = Math.min(1, Math.max(0.7, (PARKING.bayDepth - 0.35) / spec.length));
+  const paint: [number, number, number] = car.paintIndex === 0 ? [150, 24, 30] : car.paintIndex === 1 ? [141, 144, 148] : [34, 52, 84];
+  rect(bay.x - (spec.width * fit) / 2, bay.z - (spec.length * fit) / 2, bay.x + (spec.width * fit) / 2, bay.z + (spec.length * fit) / 2, ...paint);
+}
+
 // vegetation
 const houses = SEED_UNITS.map((u) => ({ position: u.position, typology: u.typology, rotationY: u.position.rotationY }));
 const poolZones = SEED_UNITS.flatMap((unit) => {
@@ -211,15 +232,16 @@ const poolZones = SEED_UNITS.flatMap((unit) => {
 // The plan shows the same planting the 3D viewer shows: beds clipped to public
 // land, plots excluded. If the two disagree, the plan is lying.
 const plotRects = plotFootprints(houses);
-const trees = scatterTrees({ houses, count: 96, keepOut: [...poolZones, ...sportsKeepOut()], exclude: plotRects });
+const scatterExclude = [...plotRects, ...parkingExclusions()];
+const trees = scatterTrees({ houses, count: 96, keepOut: [...poolZones, ...sportsKeepOut()], exclude: scatterExclude });
 console.log("trees", trees.length);
 for (const tree of trees) circle(tree.x, tree.z, 1.3, 56, 100, 52);
-for (const shrub of scatterShrubs(houses)) circle(shrub.x, shrub.z, 0.6, 78, 124, 66);
-for (const flower of scatterFlowers()) circle(flower.x, flower.z, 0.28, 220, 120 + flower.tone * 20, 130);
+for (const shrub of scatterShrubs(houses, 913, scatterExclude)) circle(shrub.x, shrub.z, 0.6, 78, 124, 66);
+for (const flower of scatterFlowers(4242, scatterExclude)) circle(flower.x, flower.z, 0.28, 220, 120 + flower.tone * 20, 130);
 for (const lamp of lampPositions()) circle(lamp.x, lamp.z, 0.5, 232, 196, 84);
 
-// hedge borders around every bed
-for (const bed of PLANTING_BEDS) {
+// hedge borders around every bed (parking court carved out, like the scene)
+for (const bed of plantingBeds(parkingExclusions())) {
   rect(bed.minX, bed.minZ, bed.maxX, bed.minZ + 0.42, 60, 92, 52);
   rect(bed.minX, bed.maxZ - 0.42, bed.maxX, bed.maxZ, 60, 92, 52);
   rect(bed.minX, bed.minZ, bed.minX + 0.42, bed.maxZ, 60, 92, 52);

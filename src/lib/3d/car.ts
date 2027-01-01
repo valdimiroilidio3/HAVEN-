@@ -65,9 +65,9 @@ interface CarSpec {
   /** Wheel arches are painted or clad in black plastic. */
   archCladding: boolean;
   /**
-   * Twin bonnet domes (12Cilindri). Modelled as a flag so the intent is
-   * recorded, but not extruded: at scene distance they were 4 cm strips that
-   * read as dark dashes on the bonnet. The car is identified by its visor.
+   * Twin bonnet domes (12Cilindri). The Blender builder extrudes them as
+   * shallow power bulges sunk into the hood; the procedural fallback keeps
+   * the flag only (a loft-level bulge here read as dark dashes).
    */
   bonnetDomes: boolean;
   /** Number of exhaust tips. */
@@ -319,22 +319,46 @@ function wheelParts(
   const panel = bodyAt(spec, z).halfWidth;
   const tyreFace = panel + 0.012;
   const tyreX = tyreFace - width / 2;
+  // Stage 01 wheel architecture, outboard -> inboard: tyre sidewall proudest,
+  // then the rim lip ring and spokes, hub and centre cap, with the brake disc
+  // and caliper visible behind the spokes. The old wheel was a flat alloy
+  // disc with slab spokes over it and nothing behind.
   const parts: Part[] = [
-    cylinder(`${prefix}/tyre`, "charcoal", [side * tyreX, radius, z], radius, width, [0, 0, Math.PI / 2], segments),
-    cylinder(`${prefix}/alloy`, "metal", [side * (tyreFace - 0.016), radius, z], radius * 0.7, 0.018, [0, 0, Math.PI / 2], segments),
-    cylinder(`${prefix}/hub`, "charcoal", [side * (tyreFace - 0.014), radius, z], 0.055, 0.022, [0, 0, Math.PI / 2], 10),
+    cylinder(`${prefix}/tyre`, "charcoal", [side * tyreX, radius, z], radius, width, [0, 0, Math.PI / 2], Math.max(segments, 28)),
+    cylinder(`${prefix}/brake`, "brakeDisc", [side * (tyreFace - 0.062), radius, z], radius * 0.615, 0.02, [0, 0, Math.PI / 2], 32),
+    box(
+      `${prefix}/caliper`,
+      "caliper",
+      side * (tyreFace - 0.062),
+      radius + radius * 0.36,
+      z - radius * 0.34,
+      [0.034, radius * 0.5, radius * 0.4],
+    ),
+    {
+      id: `${prefix}/rim-lip`,
+      group: "car",
+      material: "brakeDisc",
+      shape: {
+        kind: "torus",
+        size: [radius * 0.625, 0.013],
+        position: [side * (tyreFace - 0.024), radius, z],
+        rotation: [0, Math.PI / 2, 0],
+        segments: 32,
+      },
+    },
+    cylinder(`${prefix}/hub`, "brakeDisc", [side * (tyreFace - 0.028), radius, z], radius * 0.155, 0.032, [0, 0, Math.PI / 2], 16),
+    cylinder(`${prefix}/centre-cap`, "charcoal", [side * (tyreFace - 0.014), radius, z], radius * 0.05, 0.01, [0, 0, Math.PI / 2], 12),
   ];
-  const spokes = spec.bonnetDomes ? 5 : 5;
-  for (let i = 0; i < spokes; i += 1) {
-    const angle = (i / spokes) * Math.PI * 2;
+  for (let i = 0; i < 5; i += 1) {
+    const angle = (i / 5) * Math.PI * 2;
     parts.push(
       box(
         `${prefix}/spoke-${i}`,
-        "metal",
-        side * (tyreFace - 0.026),
+        "brakeDisc",
+        side * (tyreFace - 0.028),
         radius + Math.cos(angle) * radius * 0.3,
         z + Math.sin(angle) * radius * 0.3,
-        [0.014, radius * 0.62, 0.05],
+        [0.026, radius * 0.6, 0.066],
         [angle, 0, 0],
       ),
     );
@@ -553,6 +577,16 @@ function rearSignature(prefix: string, spec: CarSpec, x: number, paint: PartMate
     box(`${prefix}/diffuser`, "charcoal", x, rear.bottom + 0.075 * scale, tail + 0.09, [rear.halfWidth * 1.7, 0.15 * scale, 0.15]),
     box(`${prefix}/plate`, "white", x, rear.bottom + 0.3 * scale, tail + 0.03, [0.36 * scale, 0.09 * scale, 0.02]),
   );
+  // Diffuser fins hanging below the valance (Stage 01, parity with the GLBs).
+  for (const fx of [-0.42, -0.21, 0.21, 0.42]) {
+    parts.push(
+      box(`${prefix}/diffuser-fin-${fx}`, "charcoal", x + fx * rear.halfWidth, rear.bottom + 0.02 * scale, tail + 0.07 * scale, [
+        0.012,
+        0.1 * scale,
+        0.12 * scale,
+      ]),
+    );
+  }
 
   if (spec.nose === "visor") {
     // Full-width blade under the tail, as on the 12Cilindri.
@@ -583,11 +617,23 @@ function rearSignature(prefix: string, spec: CarSpec, x: number, paint: PartMate
         10,
       ),
     );
+    // Dark bore recessed flush with the tip's rear face.
+    parts.push(
+      cylinder(
+        `${prefix}/exhaust-inner-${offset}`,
+        "charcoal",
+        [x + offset * rear.halfWidth, rear.bottom + 0.14 * scale, tail + 0.06 - 0.044 * scale],
+        0.016 * scale,
+        0.004,
+        [Math.PI / 2, 0, 0],
+        10,
+      ),
+    );
   }
   return parts;
 }
 
-/** Mirrors, sill and the side vent each model carries. */
+/** Mirrors, handles, sills and wipers: the car's small geometry. */
 function sideDetails(prefix: string, spec: CarSpec, x: number, paint: PartMaterial, scale: number): Part[] {
   const parts: Part[] = [];
   const doorZ = spec.nose === "slit" ? 0.85 * scale : 0.55 * scale;
@@ -596,7 +642,25 @@ function sideDetails(prefix: string, spec: CarSpec, x: number, paint: PartMateri
     parts.push(
       box(`${prefix}/mirror-stalk-${side}`, "charcoal", x + side * (half + 0.024), spec.belt + 0.035 * scale, doorZ, [0.05, 0.018, 0.028]),
       box(`${prefix}/mirror-${side}`, paint, x + side * (half + 0.062), spec.belt + 0.05 * scale, doorZ, [0.062, 0.055 * scale, 0.042]),
+      // Mirror glass inset on the rear face of the mirror head.
+      box(`${prefix}/mirror-glass-${side}`, "carGlass", x + side * (half + 0.062), spec.belt + 0.05 * scale, doorZ - 0.022, [0.05, 0.042 * scale, 0.004]),
     );
+    // Door handles just under the beltline (two per side on the Purosangue).
+    const handleZs = spec.nose === "slit" ? [0.45, -0.55] : [0.18];
+    for (const hz of handleZs) {
+      const z = hz * scale;
+      const hHalf = bodyAt(spec, z).halfWidth;
+      parts.push(
+        box(
+          `${prefix}/handle-${side}-${hz > 0 ? "front" : "rear"}`,
+          "charcoal",
+          x + side * hHalf * 1.004,
+          spec.belt - 0.1 * scale,
+          z,
+          [0.014, 0.02 * scale, 0.15 * scale],
+        ),
+      );
+    }
     if (spec.archCladding) {
       // Sill cladding: the black band that defines the Purosangue's stance.
       parts.push(
@@ -609,7 +673,27 @@ function sideDetails(prefix: string, spec: CarSpec, x: number, paint: PartMateri
           [0.03, 0.14 * scale, spec.wheelbase * 0.78],
         ),
       );
+    } else {
+      // Painted sill blade between the axles, tucking into the flank.
+      const atZero = bodyAt(spec, 0);
+      const sillLen = spec.wheelbase - spec.wheelRadius - spec.rearWheelRadius - 0.14 * scale;
+      parts.push(
+        box(
+          `${prefix}/sill-${side}`,
+          paint,
+          x + side * atZero.halfWidth * 0.915,
+          atZero.bottom + 0.06 * scale,
+          0,
+          [0.045, 0.1 * scale, sillLen],
+        ),
+      );
     }
+  }
+  // Wiper blades parked at the windshield base.
+  const wz = 0.74 * scale;
+  const wy = bodyAt(spec, wz).top + 0.04 * scale;
+  for (const side of [-1, 1] as const) {
+    parts.push(box(`${prefix}/wiper-${side}`, "charcoal", x + side * 0.26 * scale, wy, wz, [0.44 * scale, 0.013, 0.028]));
   }
   return parts;
 }
