@@ -143,6 +143,12 @@ describe("parked cars", () => {
     }
     // Five spokes per wheel.
     expect(ids.filter((id) => /\/spoke-\d$/.test(id))).toHaveLength(20);
+    // Stage 02 fallback alloy read: spokes, hub and rim lip are the light
+    // brake-disc steel, not the dark generic metal (exhausts keep "metal").
+    const bySuffix = (suffix: string) => parts.find((p) => p.id.endsWith(suffix))!;
+    expect(bySuffix("/spoke-0").material).toBe("brakeDisc");
+    expect(bySuffix("/hub").material).toBe("brakeDisc");
+    expect(bySuffix("/rim-lip").material).toBe("brakeDisc");
     // Small geometry: handles (one per side on the coupés, two on the
     // Purosangue), parked wipers, mirror glass, sill treatment, diffuser
     // fins and dark exhaust bores.

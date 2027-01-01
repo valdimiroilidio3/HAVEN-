@@ -61,6 +61,13 @@ function BlenderCar({ model, paintIndex, position, scale, rotationY = 0 }: Blend
           copy.color.copy(paint.color);
           copy.envMapIntensity = paint.envMapIntensity;
         }
+        // Keep GLB and fallback paint in lockstep: the GLB carries its own
+        // clearcoat (KHR_materials_clearcoat), the fallback paint defines the
+        // values both paths should render with.
+        if (copy instanceof THREE.MeshPhysicalMaterial && paint instanceof THREE.MeshPhysicalMaterial) {
+          copy.clearcoat = paint.clearcoat;
+          copy.clearcoatRoughness = paint.clearcoatRoughness;
+        }
         tinted.push(copy);
         return copy;
       });

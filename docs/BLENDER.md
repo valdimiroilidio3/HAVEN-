@@ -15,6 +15,7 @@ cena (casas, lotes, piscina, habitantes) continua procedural em TypeScript.
 | `src/components/three/site/BlenderCars.tsx` | carrega, tinta por parcela e posiciona os GLB |
 | `docs/blender/*.png` | evidência visual (Cycles: studio 3/4, traseira, perfil lateral e vista elevada de cada modelo) |
 | `blender/build_textures.py` | gera os conjuntos PBR tileable (albedo/normal/roughness) dos materiais do sítio; render still `docs/blender/materials-studio.png` |
+| `blender/build_carpaint.py` | gera o conjunto `carpaint-*` (micro-texturas da pintura automóvel, Stage 02) |
 | `public/textures/<material>-*.{jpg,png}` | mapas finais (~20 MB no total), servidos em `/textures/…` e ligados em `materials.ts` |
 
 ## Comandos
@@ -94,8 +95,19 @@ Upgrade exclusivamente geométrico dos três carros (ver
   base do para-brisas, aletas do difusor e miolos escuros dos escapes.
 - Orçamento: ~33 mil triângulos/carro (antes ~27,5 mil), 11 meshes,
   GLB ~0,61–0,63 MB. O fallback procedural (`car.ts`) recebeu os mesmos
-  detalhes. Posições, dimensões publicadas e materiais de pintura não
-  mudaram (Stage 02 tratará de pintura/PBR).
+  detalhes. Posições e dimensões publicadas não mudaram.
+
+## Stage 02 — Pintura e PBR automóvel (feito)
+
+- Pintura física nos dois caminhos: clearcoat 1,0/0,05 sobre base
+  metallic-flake (metalness 0,25), com micro-texturas `carpaint-*`
+  (512² tileable, `blender/build_carpaint.py` → `public/textures/`) e UVs
+  geradas no loft (seam na parte inferior). O mapa roughness guarda a
+  roughness absoluta porque o exporter põe `roughnessFactor=1.0` com textura.
+- Acabamentos afinados por peça (vidro com coat, lente das óticas,
+  plástico sem metalness, jante/cromo mais polidos, pinça com coat).
+- GLB ~1,5 MB cada (imagens embebidas). Detalhe e QC em
+  `docs/AUTOMOTIVE-STAGE-02.md`.
 
 ## Próximos passos possíveis (fatias seguintes, não feitas)
 

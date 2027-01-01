@@ -11,7 +11,7 @@ import { getInteriorMaterials, getMaterials } from "../src/components/three/mate
  * textured actually carries albedo (sRGB) + normal + roughness (linear).
  */
 
-const SETS = ["plaster", "timber", "stone", "concrete", "asphalt", "gravel", "grass", "pooltile"] as const;
+const SETS = ["plaster", "timber", "stone", "concrete", "asphalt", "gravel", "grass", "pooltile", "carpaint"] as const;
 
 describe("PBR texture files", () => {
   for (const name of SETS) {
@@ -85,6 +85,27 @@ describe("material wiring", () => {
     expect(materials.render.map).toBe(materials.renderWarm.map);
     expect(materials.timber.map).toBe(materials.deck.map);
     expect(materials.grass.map).toBe(materials.lawn.map);
+  });
+
+  it("paints the fallback cars with clearcoat physical paint (Stage 02)", () => {
+    // Fallback paint must match the GLB paint definition: clearcoat 1.0 over
+    // a metallic-flake base, micro-texture maps at repeat 6, same values
+    // BlenderCars copies onto the GLB material.
+    for (const paint of materials.carPaint) {
+      expect(paint).toBeInstanceOf(THREE.MeshPhysicalMaterial);
+      const physical = paint as THREE.MeshPhysicalMaterial;
+      expect(physical.clearcoat).toBeCloseTo(1, 5);
+      expect(physical.clearcoatRoughness).toBeCloseTo(0.05, 3);
+      expect(physical.metalness).toBeCloseTo(0.25, 3);
+      expect(physical.map).not.toBeNull();
+      expect(physical.roughnessMap).not.toBeNull();
+      expect(physical.normalMap).not.toBeNull();
+      expect(physical.map!.repeat.x).toBe(6);
+      expect(physical.map!.colorSpace).toBe(THREE.SRGBColorSpace);
+      expect(physical.roughnessMap!.colorSpace).not.toBe(THREE.SRGBColorSpace);
+    }
+    expect(materials.carGlass).toBeInstanceOf(THREE.MeshPhysicalMaterial);
+    expect((materials.carGlass as THREE.MeshPhysicalMaterial).clearcoat).toBeGreaterThan(0);
   });
 
   it("textures the interior woods and walls from the same sets", () => {

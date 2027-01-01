@@ -337,7 +337,7 @@ function wheelParts(
     {
       id: `${prefix}/rim-lip`,
       group: "car",
-      material: "metal",
+      material: "brakeDisc",
       shape: {
         kind: "torus",
         size: [radius * 0.625, 0.013],
@@ -346,7 +346,7 @@ function wheelParts(
         segments: 32,
       },
     },
-    cylinder(`${prefix}/hub`, "metal", [side * (tyreFace - 0.028), radius, z], radius * 0.155, 0.032, [0, 0, Math.PI / 2], 16),
+    cylinder(`${prefix}/hub`, "brakeDisc", [side * (tyreFace - 0.028), radius, z], radius * 0.155, 0.032, [0, 0, Math.PI / 2], 16),
     cylinder(`${prefix}/centre-cap`, "charcoal", [side * (tyreFace - 0.014), radius, z], radius * 0.05, 0.01, [0, 0, Math.PI / 2], 12),
   ];
   for (let i = 0; i < 5; i += 1) {
@@ -354,7 +354,7 @@ function wheelParts(
     parts.push(
       box(
         `${prefix}/spoke-${i}`,
-        "metal",
+        "brakeDisc",
         side * (tyreFace - 0.028),
         radius + Math.cos(angle) * radius * 0.3,
         z + Math.sin(angle) * radius * 0.3,

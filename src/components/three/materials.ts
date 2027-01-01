@@ -113,6 +113,7 @@ export function getMaterials(): HavenMaterials {
   const grassSet = pbrSet("grass", 26);
   const gravelSet = pbrSet("gravel", 8);
   const poolTileSet = pbrSet("pooltile", 6);
+  const carpaintSet = pbrSet("carpaint", 6);
 
   cached = {
     stone: standard({ ...stoneSet, color: new THREE.Color("#ffffff"), roughness: 1, metalness: 0.02, normalScale: ns(1) }),
@@ -245,20 +246,42 @@ export function getMaterials(): HavenMaterials {
     // The three colours the cars are painted in: Ferrari's Rosso Corsa, Grigio
     // Titanio and Blu Tour de France. Three materials, not ten — each extra paint
     // is another draw call on every plot.
-    carPaint: [
-      standard({ color: new THREE.Color("#8f1216"), roughness: 0.22, metalness: 0.45, envMapIntensity: 1.45 }),
-      standard({ color: new THREE.Color("#8d9094"), roughness: 0.24, metalness: 0.52, envMapIntensity: 1.4 }),
-      standard({ color: new THREE.Color("#1d3050"), roughness: 0.24, metalness: 0.48, envMapIntensity: 1.4 }),
-    ],
-    carGlass: standard({
+    // Stage 02: physical paint — clearcoat over a metallic-flake base. The
+    // roughness map carries the absolute base roughness (0.30-0.38, matching
+    // the GLB export), so `roughness: 1` here is the multiplier, not the look.
+    carPaint: ["#8f1216", "#8d9094", "#1d3050"].map(
+      (hex) =>
+        new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color(hex),
+          metalness: 0.25,
+          roughness: 1.0,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.05,
+          envMapIntensity: 1.4,
+          map: carpaintSet.map,
+          roughnessMap: carpaintSet.roughnessMap,
+          normalMap: carpaintSet.normalMap,
+          normalScale: ns(0.5),
+        }),
+    ),
+    carGlass: new THREE.MeshPhysicalMaterial({
       color: new THREE.Color("#0e1418"),
-      roughness: 0.06,
+      roughness: 0.04,
       metalness: 0.72,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.5,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.9,
     }),
-    brakeDisc: standard({ color: new THREE.Color("#9aa0a4"), roughness: 0.45, metalness: 0.9 }),
-    caliper: standard({ color: new THREE.Color("#a81f1f"), roughness: 0.5, metalness: 0.2 }),
+    brakeDisc: standard({ color: new THREE.Color("#9aa0a4"), roughness: 0.38, metalness: 0.9 }),
+    caliper: new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color("#a81f1f"),
+      roughness: 0.42,
+      metalness: 0.2,
+      clearcoat: 0.5,
+      clearcoatRoughness: 0.25,
+    }),
   };
   return cached;
 }

@@ -24,7 +24,12 @@ const GLB_FILES: Record<CarModel, string> = {
 interface GlbJson {
   asset: { version: string };
   meshes?: { name?: string; primitives: { attributes: { POSITION: number }; indices?: number }[] }[];
-  materials?: { name?: string }[];
+  materials?: {
+    name?: string;
+    pbrMetallicRoughness?: { metallicFactor?: number; roughnessFactor?: number };
+    extensions?: Record<string, { clearcoatFactor?: number; clearcoatRoughnessFactor?: number }>;
+  }[];
+  images?: { mimeType?: string }[];
   accessors: { min?: number[]; max?: number[]; componentType: number; count: number; bufferView?: number; byteOffset?: number }[];
   bufferViews: { byteOffset?: number; byteLength: number }[];
 }
@@ -95,6 +100,19 @@ describe("Blender GLB cars", () => {
     expect(materialNames).toContain("carGlass");
     expect(materialNames).toContain("brakeDisc");
     expect(materialNames).toContain("caliper");
+
+    // Stage 02 paint: physical clearcoat, metallic-flake base, and the
+    // micro-texture maps on UVs (body/glasshouse carry TEXCOORD_0).
+    const paintMat = (glb.json.materials ?? []).find((m) => m.name === "carPaint")!;
+    expect(paintMat.extensions?.KHR_materials_clearcoat?.clearcoatFactor).toBeCloseTo(1, 5);
+    expect(paintMat.pbrMetallicRoughness?.metallicFactor).toBeCloseTo(0.25, 2);
+    const tyreMat = (glb.json.materials ?? []).find((m) => m.name === "tyre")!;
+    expect(tyreMat.pbrMetallicRoughness?.roughnessFactor ?? 0).toBeGreaterThanOrEqual(0.9);
+    const rimMat = (glb.json.materials ?? []).find((m) => m.name === "rim")!;
+    expect(rimMat.pbrMetallicRoughness?.metallicFactor ?? 1).toBeCloseTo(1, 5);
+    expect((glb.json.images ?? []).length).toBeGreaterThanOrEqual(3);
+    const bodyMesh = (glb.json.meshes ?? []).find((mesh) => mesh.name === "body")!;
+    expect(Object.keys(bodyMesh.primitives[0]!.attributes)).toContain("TEXCOORD_0");
 
     // Stage 01 geometry budget: the upgrade added real wheel/bodywork detail
     // (~33k triangles, up from ~27k) but must stay a lightweight scene asset.

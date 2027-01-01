@@ -90,33 +90,72 @@ def make_materials():
             bsdf.inputs["Emission Strength"].default_value = emission_strength
         return m
 
-    return {
+    mats = {
         # White base: tinted in Three per plot paint index.
-        "carPaint": mat("carPaint", (1.0, 1.0, 1.0), roughness=0.32, metallic=0.15,
-                        coat=1.0, coat_rough=0.06),
-        "carGlass": mat("carGlass", srgb("#0e1418"), roughness=0.06, metallic=0.72),
-        "tyre": mat("tyre", srgb("#0b0b0b"), roughness=0.92),
-        "rim": mat("rim", srgb("#c9cacd"), roughness=0.32, metallic=1.0),
-        "chrome": mat("chrome", srgb("#d9d9d9"), roughness=0.18, metallic=1.0),
-        "trimBlack": mat("trimBlack", srgb("#111214"), roughness=0.58, metallic=0.25),
-        "lightFront": mat("lightFront", srgb("#dfe8ee"), roughness=0.25,
-                          emission=srgb("#cfe6ff"), emission_strength=1.1),
-        "lightRear": mat("lightRear", srgb("#38060a"), roughness=0.3,
+        "carPaint": mat("carPaint", (1.0, 1.0, 1.0), roughness=0.38, metallic=0.25,
+                        coat=1.0, coat_rough=0.05),
+        "carGlass": mat("carGlass", srgb("#0e1418"), roughness=0.04, metallic=0.72,
+                        coat=0.6, coat_rough=0.03),
+        "tyre": mat("tyre", srgb("#0d0d0f"), roughness=0.95),
+        "rim": mat("rim", srgb("#c9cacd"), roughness=0.26, metallic=1.0,
+             coat=0.3, coat_rough=0.15),
+        "chrome": mat("chrome", srgb("#d9d9d9"), roughness=0.12, metallic=1.0),
+        "trimBlack": mat("trimBlack", srgb("#111214"), roughness=0.62, metallic=0.0),
+        "lightFront": mat("lightFront", srgb("#dfe8ee"), roughness=0.12,
+                          emission=srgb("#cfe6ff"), emission_strength=1.2),
+        "lightRear": mat("lightRear", srgb("#38060a"), roughness=0.18,
                          emission=srgb("#ff2020"), emission_strength=0.85),
         "plate": mat("plate", srgb("#e8e8e6"), roughness=0.5),
         "grilleBlack": mat("grilleBlack", srgb("#0a0a0b"), roughness=0.92, metallic=0.0),
         # Stage 01 geometry materials: drilled-steel brake disc and the
         # painted caliper behind the spokes. Paint/finish refinement is a
         # later stage; these exist so the geometry reads at studio distance.
-        "brakeDisc": mat("brakeDisc", srgb("#9aa0a4"), roughness=0.45, metallic=0.9),
-        "caliper": mat("caliper", srgb("#a81f1f"), roughness=0.5, metallic=0.2),
+        "brakeDisc": mat("brakeDisc", srgb("#9aa0a4"), roughness=0.38, metallic=0.9),
+        "caliper": mat("caliper", srgb("#a81f1f"), roughness=0.42, metallic=0.2,
+                    coat=0.5, coat_rough=0.25),
     }
 
+    # Stage 02 paint micro-texture (metallic flake / orange peel), generated
+    # by blender/build_carpaint.py into public/textures/. Required — the
+    # files are committed, so a fresh checkout builds the same GLBs.
+    tex_dir = os.path.join(ROOT, "public", "textures")
+    tree = mats["carPaint"].node_tree
+    bsdf = tree.nodes["Principled BSDF"]
 
-def mesh_obj(name, verts, faces, material, smooth=True):
+    def _tex(fname, colorspace):
+        path = os.path.join(tex_dir, fname)
+        assert os.path.exists(path), \
+            f"missing paint texture {path} (run: python3 blender/build_carpaint.py)"
+        img = bpy.data.images.load(path)
+        img.colorspace_settings.name = colorspace
+        node = tree.nodes.new("ShaderNodeTexImage")
+        node.image = img
+        node.location = (-900, 200)
+        node.extension = "REPEAT"
+        return node
+
+    tree.links.new(_tex("carpaint-albedo.jpg", "sRGB").outputs["Color"],
+                   bsdf.inputs["Base Color"])
+    tree.links.new(_tex("carpaint-roughness.png", "Non-Color").outputs["Color"],
+                   bsdf.inputs["Roughness"])
+    nmap = tree.nodes.new("ShaderNodeNormalMap")
+    nmap.location = (-500, -100)
+    tree.links.new(_tex("carpaint-normal.png", "Non-Color").outputs["Color"],
+                   nmap.inputs["Color"])
+    tree.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    return mats
+
+
+def mesh_obj(name, verts, faces, material, smooth=True, uvs=None):
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(v) for v in verts], [], faces)
     me.update()
+    if uvs is not None:
+        # Per-vertex UVs (Stage 02 paint maps). Assigned before any modifier
+        # is added, so Subdivision Surface interpolates them like positions.
+        layer = me.uv_layers.new(name="UVMap")
+        for loop in me.loops:
+            layer.data[loop.index].uv = uvs[loop.vertex_index]
     if material:
         me.materials.append(material)
     if smooth:
@@ -345,7 +384,7 @@ def ellipsoid(name, center_b, radii_b, material, seg_u=24, seg_v=12):
     """Parametric ellipsoid in Blender coords (radii = x, length-y, up-z)."""
     cx, cy, cz = center_b
     rx, ry, rz = radii_b
-    verts, faces = [], []
+    verts, faces, uvs = [], [], []
     for i in range(seg_v + 1):
         phi = math.pi * i / seg_v
         for j in range(seg_u):
@@ -353,6 +392,7 @@ def ellipsoid(name, center_b, radii_b, material, seg_u=24, seg_v=12):
             verts.append((cx + rx * math.sin(phi) * math.cos(th),
                           cy + ry * math.sin(phi) * math.sin(th),
                           cz + rz * math.cos(phi)))
+            uvs.append((j / seg_u * 2.0, i / seg_v))
     for i in range(seg_v):
         for j in range(seg_u):
             a0 = i * seg_u + j
@@ -360,7 +400,7 @@ def ellipsoid(name, center_b, radii_b, material, seg_u=24, seg_v=12):
             c0 = (i + 1) * seg_u + (j + 1) % seg_u
             d0 = (i + 1) * seg_u + j
             faces.append((a0, b0, c0, d0))
-    ob = mesh_obj(name, verts, faces, material)
+    ob = mesh_obj(name, verts, faces, material, uvs=uvs)
     recalc_normals(ob)
     return ob
 
@@ -412,15 +452,27 @@ def loft(name, stations_z, rings, material, level=2):
         for j in range(n):
             j2 = (j + 1) % n
             faces.append((base + j, base + j2, nxt + j2, nxt + j))
+    # UVs for the paint micro-texture: u runs around the ring (x8) and v
+    # along the car (x6), roughly square 0.78 m tiles. The wrap seam sits at
+    # the ring's lowest point — the underside — so the one smeared quad column
+    # is under the car, not over the roof.
+    heights = [h for _, h in rings[0]]
+    bidx = min(range(n), key=lambda j: heights[j])
+    uvs = []
+    for s in range(len(rings)):
+        v = s / max(1, len(rings) - 1) * 6.0
+        for j in range(n):
+            uvs.append(((((j - bidx) % n) / (n - 1)) * 8.0, v))
     for s, flip in ((0, True), (len(rings) - 1, False)):
         base = s * n
         ch = sum(h for _, h in rings[s]) / n
         verts.append(S(0, ch, stations_z[s]))
+        uvs.append((4.0, 6.0 * s / max(1, len(rings) - 1)))
         ci = len(verts) - 1
         for j in range(n):
             j2 = (j + 1) % n
             faces.append((ci, base + j2, base + j) if flip else (ci, base + j, base + j2))
-    ob = mesh_obj(name, verts, faces, material)
+    ob = mesh_obj(name, verts, faces, material, uvs=uvs)
     recalc_normals(ob)
     subsurf(ob, level)
     recalc_normals(ob)
@@ -501,19 +553,20 @@ def cabin_stations(spec):
 def roof_panel(spec, mats):
     sts = sorted(spec["cabin"], key=lambda s: -s["z"])[1:-1]
     us = (-0.86, -0.43, 0, 0.43, 0.86)
-    verts, faces = [], []
-    for st in sts:
+    verts, faces, uvs = [], [], []
+    for si, st in enumerate(sts):
         b, t = st["bottom"], st["top"]
         for u in us:
             x = u * st["topHalfWidth"] * 0.99
             h = t - (t - b) * 0.30 * (abs(u) ** 2.5) + 0.014
             verts.append(S(x, h, st["z"]))
+            uvs.append((((u + 0.86) / 1.72) * 2.0, si / max(1, len(sts) - 1) * 6.0))
     n = len(us)
     for s in range(len(sts) - 1):
         for j in range(n - 1):
             a = s * n + j
             faces.append((a, a + 1, a + 1 + n, a + n))
-    ob = mesh_obj("roof", verts, faces, mats["carPaint"], smooth=True)
+    ob = mesh_obj("roof", verts, faces, mats["carPaint"], smooth=True, uvs=uvs)
     recalc_normals(ob)
     mod = ob.modifiers.new("solidify", "SOLIDIFY")
     mod.thickness = 0.012
@@ -883,7 +936,16 @@ def main():
         root = build_model(model, specs[model], mats)
         export_model(model, root)
         if do_render:
-            bsdf = mats["carPaint"].node_tree.nodes["Principled BSDF"]
+            # Base Color is texture-linked since Stage 02 (the export above
+            # already captured it); for the studio proof, unlink the albedo
+            # and set the model's paint colour directly, as before.
+            paint_tree = mats["carPaint"].node_tree
+            bsdf = paint_tree.nodes["Principled BSDF"]
+            albedo_socket = None
+            for link in list(paint_tree.links):
+                if link.to_socket == bsdf.inputs["Base Color"]:
+                    albedo_socket = link.from_socket
+                    paint_tree.links.remove(link)
             bsdf.inputs["Base Color"].default_value = (*srgb(paint_srgb[model]), 1.0)
             scene = bpy.context.scene
             scene.render.filepath = os.path.join(RENDER_DIR, f"{model}-studio.png")
@@ -905,6 +967,8 @@ def main():
             look_at(cam, (0, 0, 0.5))
             print(f"[{model}] rendered in {time.time() - t0:.1f}s")
             bsdf.inputs["Base Color"].default_value = (1, 1, 1, 1)
+            if albedo_socket is not None:
+                paint_tree.links.new(albedo_socket, bsdf.inputs["Base Color"])
         delete_root(root)
         # purge orphan mesh datablocks left by joins so the next model
         # keeps clean names (body, not body.001)
